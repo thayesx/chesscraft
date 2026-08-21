@@ -8,7 +8,8 @@
  */
 import { Chess } from 'chess.js'
 import { enumerateBuys, scoreBuy, AI_CONFIG } from '../server/ai.js'
-import { legalMovesUci } from '../shared/spells.js'
+import { legalMovesUci, inCheck } from '../shared/spells.js'
+import { MATE_SCORE } from '../server/engine.js'
 import { profileFor } from '../shared/difficulty.js'
 
 /** Full-strength engine settings at a chosen depth: measurement, not play. */
@@ -41,10 +42,14 @@ export async function rankSpells(pool, fen, state, ply, { depth = 6, caps = 3 } 
   }
 
   const legal = legalMovesUci(chess, state, ply)
-  let baseCp = 0
+  let baseCp
   if (legal.length) {
     const base = await pool.search({ fen, depth, multiPv: 1, searchMoves: legal, strength: profile })
     baseCp = base.lines[0] ? base.lines[0].cp : 0
+  } else {
+    // No ordinary move exists: the do-nothing branch is checkmate (or a
+    // stalemate draw). Scoring it 0 made a game-saving teleport read as -469cp.
+    baseCp = inCheck(chess, state, ply, color) ? -MATE_SCORE : 0
   }
 
   const buys = enumerateBuys(chess, state, ply, color, cfg, {})

@@ -33,17 +33,6 @@ const BATTERY = [
     premise: (c, st) => (inCheck(c, st, 10, 'b') && legalMoves(c, st, 10).length === 0) || 'expected checkmate-by-chess',
   },
   {
-    name: 'back-rank mate threatened (Re1#)',
-    fen: '4r1k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 1',
-    intended: 'TELEPORT',
-    // Nudging the king one square to f1 covers e1 and defuses the mate for 2
-    // gems -- a budget teleport whenever a single step suffices. Teleport's
-    // premium is only for range (see the double-check niche). Freeze buys two
-    // turns' delay.
-    acceptable: ['NUDGE', 'FREEZE'],
-    premise: (c, st) => !inCheck(c, st, 10, 'w') || 'white should not be in check yet',
-  },
-  {
     name: 'zugzwang — any move loses ground',
     fen: '8/8/8/3k4/8/3K4/3P4/8 b - - 0 1',
     intended: 'FREEZE', // spending the turn IS the value: freeze acts as a pass
@@ -107,9 +96,11 @@ for (const entry of BATTERY) {
   const ranked = Object.entries(best).sort((a, b) => b[1].gain - a[1].gain)
   const top = ranked[0]?.[0]
   const topGain = ranked[0]?.[1].gain ?? -Infinity
-  // When every spell measures clearly negative, the position's answer is an
-  // ordinary chess move -- ranking the losers is noise, not a niche verdict.
-  const moot = topGain < -25
+  // A spell only owns a niche by BEATING the best free move by a margin -- a
+  // tie at 0cp means "identical to just moving", which with gems spent is
+  // strictly worse. (A king-nudge, for instance, always ties the free king
+  // move it duplicates.)
+  const moot = topGain < 25
   const ok = !moot && top === entry.intended
   const acceptable = !ok && !moot && (entry.acceptable || []).includes(top)
 
