@@ -4,7 +4,7 @@
   "description": "Chess with a spell shop",
   "main": "index.js",
   "scripts": {
-    "test": "eslint public/js server shared test tools && node test/rules.test.mjs && node test/difficulty.test.mjs && node test/resilience.test.mjs && node test/scenario.test.mjs && node test/isolation.test.mjs && node test/replay.test.mjs && node test/api.test.mjs && node test/client.test.mjs && node test/castfx.test.mjs && node test/viewer.test.mjs",
+    "test": "eslint public/js server shared test tools && node test/stats.test.mjs && node test/rules.test.mjs && node test/difficulty.test.mjs && node test/resilience.test.mjs && node test/scenario.test.mjs && node test/isolation.test.mjs && node test/replay.test.mjs && node test/api.test.mjs && node test/client.test.mjs && node test/castfx.test.mjs && node test/viewer.test.mjs",
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "lint": "eslint public/js server shared test",

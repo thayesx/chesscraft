@@ -52,6 +52,9 @@ export const AI_CONFIG = {
   // Restrict which spells may be considered. null = all. Used by the balance
   // harness to pit single-spell strategies against each other.
   allowSpells: null,
+  // Re-measure the top spell candidate at full depth before spending. Screening
+  // depth alone overvalues spells; see the comment at the verification site.
+  verifyBuys: true,
 }
 
 const CP = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 }
@@ -291,9 +294,39 @@ export async function chooseTurn({ pool, fen, state, ply, color, cfg = AI_CONFIG
     }))
     .sort((a, b) => b.gain - a.gain)
 
-  const best = scored[0] || null
+  let best = scored[0] || null
   const forced = ourLegal.length === 0 && best
-  const worthIt = best && best.gain > cfg.useThreshold
+  let worthIt = best && best.gain > cfg.useThreshold
+  let verification = null
+
+  /*
+   * Verify before committing.
+   *
+   * Screening happens at screenDepth, and a shallow search systematically
+   * overvalues a spell: it cannot see the tempo cost play out over the following
+   * moves. Deciding on screen numbers alone made the free-choice policy buy ~11
+   * spells a game and lose to every restricted version of itself (25% in
+   * self-play -- logically impossible for a sound policy, see tools/BALANCE.md).
+   *
+   * So the screen pass only RANKS candidates; the top one is re-measured at full
+   * depth against the full-depth baseline we already paid for, and only a gain
+   * that survives that comparison is spent. One extra search per turn, and only
+   * on turns where a buy looked plausible.
+   */
+  if (worthIt && !forced && cfg.verifyBuys !== false && baseline) {
+    try {
+      const fullCp = await scoreBuy(pool, chess, state, best.action, color, ply, { ...screenCfg, screenDepth: depth })
+      engineCalls++
+      const fullGain = fullCp === null ? -Infinity : fullCp - baseline.cp
+      verification = { screenGain: Math.round(best.gain), fullGain: Math.round(fullGain) }
+      best = { ...best, gain: fullGain }
+      worthIt = fullGain > cfg.useThreshold
+    } catch {
+      // Verification unavailable: fall back to declining the buy rather than
+      // trusting the shallow number we already know inflates.
+      worthIt = false
+    }
+  }
 
   const telemetry = () => ({
     engineCalls,
@@ -318,6 +351,7 @@ export async function chooseTurn({ pool, fen, state, ply, color, cfg = AI_CONFIG
       gain: Math.round(s.gain),
     })),
     threshold: cfg.useThreshold,
+    verification,
     alternatives: ranked.slice(0, 4).map((l) => ({ move: l.move, cp: l.cp })),
   })
 

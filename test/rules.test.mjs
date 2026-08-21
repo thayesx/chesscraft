@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import {
   createInitialState, boardMap, isAttacked, attackedSquares, teleportOptions, kingDistance,
-  REVIVE_COSTS, PIECE_VALUE,
+  REVIVE_COSTS, PIECE_VALUE, configureCosts, SPELL_ORDER, shopOptions,
   inCheck, legalMoves, freezeTargets, reviveOptions, swapOptions, nudgeOptions,
   applySpell, award, recordCapture, costOf, checkDisagreement, makeMove,
 } from '../shared/spells.js'
@@ -248,6 +248,25 @@ console.log('\nMAKING MOVES CHESS.JS WOULD REFUSE')
   const rights = r3.chess.fen().split(' ')[2]
   ok(!rights.includes('K') && !rights.includes('Q'), `white loses castling after the king moves (${rights})`)
   ok(rights.includes('k') && rights.includes('q'), 'black keeps its rights')
+}
+
+console.log('\nRUNTIME COST OVERRIDES (balance harness)')
+{
+  configureCosts({ costs: { TELEPORT: 3, FREEZE: 6 }, reviveSurcharge: 2 })
+  ok(costOf('TELEPORT') === 3 && costOf('FREEZE') === 6, 'fixed costs re-price')
+  ok(costOf('REVIVE', { piece: 'p' }) === 3, 'revive surcharge re-prices (pawn 1+2)')
+  ok(REVIVE_COSTS.q === 11, 'the served price table follows')
+  ok(SPELL_ORDER.indexOf('TELEPORT') < SPELL_ORDER.indexOf('FREEZE'), 'display order re-sorts by the new prices')
+
+  // Affordability must follow the override, not the default.
+  const c = load('4k3/8/8/8/8/8/8/4K2R w - - 0 1')
+  const st = createInitialState(1)
+  st.gems.w = 3
+  ok(shopOptions(c, st, 0, 'w').TELEPORT.affordable, 'a re-priced spell becomes affordable at its new cost')
+
+  configureCosts()
+  ok(costOf('TELEPORT') === 7 && costOf('FREEZE') === 4 && REVIVE_COSTS.p === 2, 'no-arg call restores every default')
+  ok(SPELL_ORDER[SPELL_ORDER.length - 1] === 'REVIVE', 'and the default order')
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

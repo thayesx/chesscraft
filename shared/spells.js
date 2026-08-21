@@ -19,7 +19,37 @@ export const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
  * Bringing a piece back costs a gem more than the piece is worth, so a revive is
  * never a straight refund of the capture that paid for it.
  */
-export const REVIVE_SURCHARGE = 1
+export let REVIVE_SURCHARGE = 1
+
+/**
+ * Override spell prices at runtime.
+ *
+ * Exists for the balance harness: elasticity sweeps re-price a spell and replay
+ * the same tournament, which must not require editing source. Mutates the live
+ * tables (SPELL_TYPES costs, REVIVE_COSTS, SPELL_ORDER) so every consumer --
+ * shop, AI, serializer -- sees the new prices with no special cases.
+ * Call with no arguments to restore the defaults.
+ */
+const DEFAULT_COSTS = { FREEZE: 4, SWAP: 6, NUDGE: 2, TELEPORT: 7 }
+const DEFAULT_SURCHARGE = 1
+
+export function configureCosts({ costs = {}, reviveSurcharge } = {}) {
+  for (const key of Object.keys(DEFAULT_COSTS)) {
+    SPELL_TYPES[key].cost = costs[key] ?? DEFAULT_COSTS[key]
+  }
+  REVIVE_SURCHARGE = reviveSurcharge ?? DEFAULT_SURCHARGE
+  for (const t of Object.keys(REVIVE_COSTS)) REVIVE_COSTS[t] = reviveCost(t)
+  SPELL_ORDER.length = 0
+  SPELL_ORDER.push(
+    ...Object.keys(SPELL_TYPES).sort((a, b) => {
+      const ca = SPELL_TYPES[a].cost
+      const cb = SPELL_TYPES[b].cost
+      if (ca === null) return 1
+      if (cb === null) return -1
+      return ca - cb
+    }),
+  )
+}
 
 export function reviveCost(type) {
   return (PIECE_VALUE[type] || 0) + REVIVE_SURCHARGE
