@@ -12,6 +12,7 @@
  *
  *   node tools/phase0-gate.mjs [cap] [depth]
  */
+import './harness.mjs'
 import os from 'node:os'
 import { EnginePool } from '../server/engine.js'
 import { playGame, policies, makeOpenings } from './selfplay.mjs'

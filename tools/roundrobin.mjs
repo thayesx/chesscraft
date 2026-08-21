@@ -9,6 +9,7 @@
  *
  *   node tools/roundrobin.mjs [cap] [depth] [policyCsv]
  */
+import './harness.mjs'
 import os from 'node:os'
 import { EnginePool } from '../server/engine.js'
 import { playGame, policies, makeOpenings } from './selfplay.mjs'
@@ -71,12 +72,33 @@ for (let i = 0; i < NAMES.length; i++) {
   }
 }
 
-console.log('AGGREGATE (each policy across all opponents; the number that carries weight)\n')
-const ranked = NAMES.map((n) => ({ n, w: wilson(totals[n].score, totals[n].n) })).sort((x, y) => y.w.p - x.w.p)
+// Sanity policies (greedy) get clubbed by everyone; including those games
+// inflates every aggregate by the same ~4pp and once produced a spurious
+// DOMINANT flag. Aggregates are therefore computed without them.
+const SANITY = NAMES.filter((n) => n === 'greedy')
+const agg = (n) => {
+  let score = totals[n].score
+  let games = totals[n].n
+  for (const s of SANITY) {
+    if (s === n) continue
+    const v = cell[`${n}|${s}`] ?? (cell[`${s}|${n}`] !== undefined ? 1 - cell[`${s}|${n}`] : null)
+    if (v !== null) {
+      score -= v * CAP
+      games -= CAP
+    }
+  }
+  return wilson(score, games)
+}
+
+console.log('AGGREGATE excluding sanity policies (the number that carries weight)\n')
+const ranked = NAMES.filter((n) => !SANITY.includes(n))
+  .map((n) => ({ n, w: agg(n) }))
+  .sort((x, y) => y.w.p - x.w.p)
 for (const { n, w } of ranked) {
   const flag = w.lo > 0.55 ? '  << DOMINANT' : w.hi < 0.45 ? '  << WEAK' : ''
-  console.log(`   ${n.padEnd(15)} ${fmtPct(w).padStart(9)}  (${totals[n].n} games)${flag}`)
+  console.log(`   ${n.padEnd(15)} ${fmtPct(w).padStart(9)}  (${Math.round(w.p * 0 + (totals[n].n - SANITY.filter((s) => s !== n).length * CAP))} games)${flag}`)
 }
+for (const s of SANITY) console.log(`   ${s.padEnd(15)} ${fmtPct(wilson(totals[s].score, totals[s].n)).padStart(9)}  (sanity check, all games)`)
 
 console.log('\nPAIRWISE MATRIX (row score vs column; ±14pp each — indicative only)\n')
 const short = (n) => n.replace('only-', '').replace('kit-', 'k:').slice(0, 7)

@@ -11,6 +11,7 @@
  *
  *   node tools/niches.mjs [depth]
  */
+import './harness.mjs'
 import os from 'node:os'
 import { Chess } from 'chess.js'
 import { EnginePool } from '../server/engine.js'
@@ -35,7 +36,11 @@ const BATTERY = [
     name: 'back-rank mate threatened (Re1#)',
     fen: '4r1k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 1',
     intended: 'TELEPORT',
-    acceptable: ['FREEZE'], // silencing the rook also answers it, two turns' worth
+    // Nudging the king one square to f1 covers e1 and defuses the mate for 2
+    // gems -- a budget teleport whenever a single step suffices. Teleport's
+    // premium is only for range (see the double-check niche). Freeze buys two
+    // turns' delay.
+    acceptable: ['NUDGE', 'FREEZE'],
     premise: (c, st) => !inCheck(c, st, 10, 'w') || 'white should not be in check yet',
   },
   {
@@ -95,19 +100,30 @@ for (const entry of BATTERY) {
     continue
   }
 
-  const { best } = await rankSpells(pool, entry.fen, state, 10, { depth: Math.max(DEPTH, entry.minDepth || 0) })
+  // caps: 99 -- the battery is seven positions, so measure every candidate.
+  // The default pruning heuristic once dropped the only candidate that mattered
+  // (a5->b6 in the locked-pawns niche scored below aimless king steps).
+  const { best } = await rankSpells(pool, entry.fen, state, 10, { depth: Math.max(DEPTH, entry.minDepth || 0), caps: 99 })
   const ranked = Object.entries(best).sort((a, b) => b[1].gain - a[1].gain)
   const top = ranked[0]?.[0]
-  const ok = top === entry.intended
-  const acceptable = !ok && (entry.acceptable || []).includes(top)
+  const topGain = ranked[0]?.[1].gain ?? -Infinity
+  // When every spell measures clearly negative, the position's answer is an
+  // ordinary chess move -- ranking the losers is noise, not a niche verdict.
+  const moot = topGain < -25
+  const ok = !moot && top === entry.intended
+  const acceptable = !ok && !moot && (entry.acceptable || []).includes(top)
 
   owned[entry.intended] = owned[entry.intended] || { own: 0, total: 0 }
-  owned[entry.intended].total += 1
-  if (ok) owned[entry.intended].own += 1
-  if (!ok && !acceptable && top) poached[top] = (poached[top] || 0) + 1
+  if (!moot) {
+    owned[entry.intended].total += 1
+    if (ok) owned[entry.intended].own += 1
+    if (!ok && !acceptable && top) poached[top] = (poached[top] || 0) + 1
+  }
 
-  const verdictTxt = ok ? 'OWNED' : acceptable ? `shared (${top})` : `POACHED by ${top || 'nothing'}`
-  console.log(`   ${ok ? '✓' : acceptable ? '~' : '✗'} ${entry.name}`)
+  const verdictTxt = moot
+    ? 'MOOT — no spell earns its cost; an ordinary move is best'
+    : ok ? 'OWNED' : acceptable ? `shared (${top})` : `POACHED by ${top || 'nothing'}`
+  console.log(`   ${moot ? '·' : ok ? '✓' : acceptable ? '~' : '✗'} ${entry.name}`)
   console.log(`        intended ${entry.intended} -> ${verdictTxt}`)
   console.log(
     `        ${ranked.map(([t, r]) => `${SPELL_TYPES[t].icon}${t.slice(0, 3)} ${r.gain > 9000 ? 'mate' : Math.round(r.gain) + 'cp'}`).join('   ')}`,

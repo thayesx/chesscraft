@@ -8,6 +8,7 @@
  *
  *   node tools/preference.mjs [positions] [depth]
  */
+import './harness.mjs'
 import os from 'node:os'
 import { Chess } from 'chess.js'
 import { EnginePool } from '../server/engine.js'
@@ -57,8 +58,10 @@ const positions = samplePositions(N)
 const buckets = {} // `${phase}|${standing}` -> { n, first: {type: count} }
 const overall = {}
 
+let failed = 0
 for (const [i, pos] of positions.entries()) {
   process.stdout.write(`   measuring ${i + 1}/${positions.length}\r`)
+  try {
   // Standing from the mover's perspective, judged by the engine.
   const evalRes = await pool.evaluate({ fen: pos.fen, depth: 8, strength: measureProfile(8) })
   const standing = evalRes.cp > 150 ? 'winning' : evalRes.cp < -150 ? 'losing' : 'equal'
@@ -76,7 +79,11 @@ for (const [i, pos] of positions.entries()) {
   buckets[key].n += 1
   buckets[key].first[top] = (buckets[key].first[top] || 0) + 1
   overall[top] = (overall[top] || 0) + 1
+  } catch {
+    failed += 1 // engine hiccup: skip the position, keep the run
+  }
 }
+if (failed) console.log(`\n   (${failed} positions skipped on engine errors)`)
 
 const PHASES = ['opening', 'middle', 'end']
 const STANDINGS = ['winning', 'equal', 'losing']
