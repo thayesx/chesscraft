@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chesscraft — Shared Game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Texturina:ital,opsz,wght@0,12..72,100..900;1,12..72,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "chess.js": "/vendor/chess.js",
+          "shared/": "/shared/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">🔮</span>
+        <span>Chesscraft</span>
+      </div>
+      <div class="topbar-actions">
+        <span class="replay-label">Shared game</span>
+        <a class="btn btn-primary" href="/">Play your own</a>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="board-column">
+        <div class="board-stack">
+          <div class="board-and-players">
+            <div class="player-bar" id="player-top">
+              <div class="avatar">😈</div>
+              <div class="player-meta">
+                <div class="player-name"><span class="name" id="top-name">Black</span></div>
+                <div class="captured" id="top-captured"></div>
+              </div>
+              <div class="gems" title="Gems"><span class="gem-icon">💎</span><span class="gem-value" id="top-gems">0</span></div>
+            </div>
+
+            <div class="board-wrap"><div class="board" id="board"></div></div>
+
+            <div class="player-bar" id="player-bottom">
+              <div class="avatar">🧙</div>
+              <div class="player-meta">
+                <div class="player-name"><span class="name" id="bottom-name">White</span></div>
+                <div class="captured" id="bottom-captured"></div>
+              </div>
+              <div class="gems" title="Gems"><span class="gem-icon">💎</span><span class="gem-value" id="bottom-gems">0</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="replay-controls">
+          <button class="rp-btn" id="rp-start" title="Start" aria-label="Jump to start">⏮</button>
+          <button class="rp-btn" id="rp-prev" title="Previous (←)" aria-label="Previous turn">◀</button>
+          <span class="rp-counter" id="rp-counter">0 / 0</span>
+          <button class="rp-btn" id="rp-next" title="Next (→)" aria-label="Next turn">▶</button>
+          <button class="rp-btn" id="rp-end" title="End" aria-label="Jump to end">⏭</button>
+          <button class="rp-btn rp-flip" id="rp-flip" title="Flip board">⇅</button>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="panel">
+          <div class="panel-tabs"><button class="tab active">Moves</button></div>
+          <div class="tab-body">
+            <div class="status-line" id="status-line"></div>
+            <div class="move-list" id="move-list"></div>
+            <div class="replay-error" id="replay-error" hidden></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="/js/replay.js"></script>
+  </body>
+</html>

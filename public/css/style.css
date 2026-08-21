@@ -1,0 +1,1533 @@
+/* Chess.com-style dark board UI.
+   Palette matches chess.com's default "Green" board + dark app chrome. */
+
+:root {
+  /* Texturina is a variable face: real weights across 100-900 plus an optical
+     size axis, so the 400/600/700/800 hierarchy below renders properly instead
+     of being synthesised. */
+  --font-ui: 'Texturina', Georgia, 'Times New Roman', serif;
+  --font-mono: 'SF Mono', Menlo, Consolas, monospace;
+
+  /* How long a spell ring takes to cross the board and fade. */
+  --ring-duration: 2000ms;
+
+  --sq-light: #f2e3ee;
+  --sq-dark: #ab4d8f;
+  --sq-light-hl: #f6f669;
+  --sq-dark-hl: #c46aa6;
+  --sq-select: rgba(255, 255, 51, 0.5);
+  --check: radial-gradient(circle at center, #ff4444 0%, #e802027a 45%, transparent 72%);
+
+  --app-bg: #302e2b;
+  --panel: #262522;
+  --panel-2: #21201d;
+  --panel-3: #3c3a37;
+  --line: #3d3a37;
+  --text: #e9e6e2;
+  --text-dim: #9b9793;
+  --text-mute: #6f6b67;
+  --accent: #c23a94;
+  --accent-hi: #dd5cb0;
+  --danger: #ca3431;
+
+  --sp-freeze: #5fc8e8;
+
+  --board-size: min(74vh, 640px, calc(100vw - 780px));
+  --sq: calc(var(--board-size) / 8);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--app-bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ---------------- top bar ---------------- */
+
+.topbar {
+  height: 68px;
+  flex: 0 0 68px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 25.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.brand-mark {
+  font-size: 31.5px;
+  line-height: 1;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.side-toggle {
+  font-size: 13.5px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.side-toggle select {
+  background: var(--panel-3);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-size: 13.5px;
+  font-family: inherit;
+}
+
+.btn {
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  padding: 9px 18px;
+  cursor: pointer;
+  color: #fff;
+  background: var(--panel-3);
+  transition: filter 0.12s ease, transform 0.05s ease;
+}
+
+.btn:hover {
+  filter: brightness(1.15);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: var(--accent);
+  box-shadow: 0 3px 0 #7d1f5e;
+}
+
+.btn-primary:active {
+  box-shadow: 0 1px 0 #7d1f5e;
+}
+
+/* ---------------- layout ---------------- */
+
+.layout {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 16px;
+  padding: 14px 16px;
+  min-height: 0;
+  justify-content: center;
+}
+
+.board-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.board-stack {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.board-and-players {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------------- player bars ---------------- */
+
+.player-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 2px;
+}
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 5px;
+  background: var(--panel-3);
+  display: grid;
+  place-items: center;
+  font-size: 31.5px;
+  flex: 0 0 48px;
+}
+
+.player-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.player-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.player-name .rating {
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--text-mute);
+}
+
+/* Engine state, shown next to Chad's name. */
+.engine-tag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-mute);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.engine-tag[hidden] {
+  display: none;
+}
+
+.engine-tag.stalled {
+  color: #e5645e;
+  cursor: pointer;
+  text-decoration: underline;
+  font-weight: 700;
+}
+
+.player-bar.to-move .player-name .name {
+  color: var(--accent-hi);
+}
+
+.captured {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 21px;
+}
+
+.captured img {
+  width: 21px;
+  height: 21px;
+  opacity: 0.75;
+  margin-right: -4px;
+}
+
+.captured .material {
+  font-size: 16.5px;
+  color: var(--text-mute);
+  margin-left: 8px;
+  font-weight: 600;
+}
+
+/* ---------------- gems badge ---------------- */
+
+.gems {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  background: var(--panel-3);
+  border-radius: 6px;
+  padding: 5px 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-bar.to-move .gems {
+  background: #5c2148;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.gem-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.gem-value {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+/* ---------------- shop ---------------- */
+
+.shop-column {
+  width: 330px;
+  flex: 0 0 330px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.shop-head {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 2px 2px;
+}
+
+.shop-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.shop-title {
+  font-size: 22.5px;
+  font-weight: 800;
+}
+
+.info-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent-hi);
+  background: none;
+  color: var(--accent-hi);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 16.5px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.info-btn:hover {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.shop-card {
+  --sp: var(--accent);
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font-family: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--sp);
+  border-radius: 7px;
+  padding: 11px 11px;
+  cursor: default;
+  color: var(--text);
+  transition: background 0.12s ease, transform 0.05s ease;
+}
+
+.shop-card.usable {
+  cursor: pointer;
+}
+
+.shop-card.usable:hover {
+  background: var(--panel-3);
+}
+
+.shop-card.usable:active {
+  transform: translateY(1px);
+}
+
+/* Greyed rather than faded: the name and cost stay readable so you can see what
+   you are saving toward. */
+.shop-card.locked {
+  color: var(--text-mute);
+  background: var(--panel-2);
+}
+
+.shop-card.armed {
+  background: color-mix(in srgb, var(--sp) 22%, var(--panel));
+  box-shadow: 0 0 0 2px var(--sp);
+}
+
+.shop-icon {
+  font-size: 28.5px;
+  color: var(--sp);
+  text-align: center;
+  line-height: 1;
+}
+
+.shop-name {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--sp);
+}
+
+.shop-cost {
+  font-size: 22.5px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Unaffordable cards grey out wholesale, cost included. */
+.shop-card.locked .shop-cost {
+  color: var(--text-mute);
+}
+
+/* ---------------- board ---------------- */
+
+.board-wrap {
+  position: relative;
+  width: var(--board-size);
+  height: var(--board-size);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+}
+
+.board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  user-select: none;
+  touch-action: none;
+}
+
+.sq {
+  position: relative;
+}
+
+.sq.light {
+  background: var(--sq-light);
+}
+
+.sq.dark {
+  background: var(--sq-dark);
+}
+
+.sq .coord {
+  position: absolute;
+  font-size: calc(var(--sq) * 0.17);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.sq .coord.file {
+  right: 3px;
+  bottom: 2px;
+}
+
+.sq .coord.rank {
+  left: 3px;
+  top: 2px;
+}
+
+.sq.light .coord {
+  color: var(--sq-dark);
+}
+
+.sq.dark .coord {
+  color: var(--sq-light);
+}
+
+/* move highlights */
+.sq.last-move::after,
+.sq.selected::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--sq-select);
+  pointer-events: none;
+}
+
+.sq.check::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--check);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* legal-move indicators, chess.com style: dot for quiet, ring for capture */
+.sq .hint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.sq .hint.quiet::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30%;
+  height: 30%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.sq .hint.capture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: calc(var(--sq) * 0.08) solid rgba(0, 0, 0, 0.16);
+  transform: scale(0.98);
+}
+
+/* Squares you can click during spell targeting. A bright outline reads on both
+   square colours; a tinted fill washed out against the magenta dark squares. */
+.sq.target-hl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 216, 61, 0.16);
+  box-shadow: inset 0 0 0 4px #ffd83d;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.sq.target-hl:hover::after {
+  background: rgba(255, 216, 61, 0.34);
+  box-shadow: inset 0 0 0 4px #fff06b;
+}
+
+.sq.hover-hl {
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.65);
+}
+
+/* Pieces live in an overlay layer above the grid, positioned by transform.
+   That keeps dragging cheap and lets moves animate between squares. */
+.piece-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+  background-size: 88%;
+  background-position: center;
+  background-repeat: no-repeat;
+  cursor: grab;
+  will-change: transform;
+  pointer-events: auto;
+}
+
+.piece.animating {
+  transition: transform 0.14s cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.piece.dragging {
+  z-index: 40;
+  cursor: grabbing;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+
+.piece.frozen {
+  filter: url(#none) brightness(0.85) saturate(0.25) drop-shadow(0 0 4px var(--sp-freeze));
+  cursor: not-allowed;
+}
+
+.sq.frozen-sq::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(95, 200, 232, 0.3);
+  box-shadow: inset 0 0 0 2px var(--sp-freeze);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.frost-badge {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  z-index: 6;
+  font-size: calc(var(--sq) * 0.2);
+  font-weight: 800;
+  color: #06344a;
+  background: var(--sp-freeze);
+  border-radius: 3px;
+  padding: 0 3px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+/* ---------------- promotion + toast ---------------- */
+
+.promo-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 50;
+}
+
+.promo-picker {
+  position: absolute;
+  width: var(--sq);
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.promo-picker button {
+  width: var(--sq);
+  height: var(--sq);
+  border: none;
+  background: #fff center/80% no-repeat;
+  cursor: pointer;
+  display: block;
+}
+
+.promo-picker button:hover {
+  background-color: #e8cfe0;
+}
+
+.board-toast {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: rgba(20, 19, 17, 0.94);
+  color: #fff;
+  padding: 9px 16px;
+  border-radius: 7px;
+  font-size: 19.5px;
+  font-weight: 600;
+  pointer-events: none;
+  border: 1px solid #4a4744;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------------- sidebar ---------------- */
+
+.sidebar {
+  width: 370px;
+  flex: 0 0 370px;
+  min-height: 0;
+  display: flex;
+}
+
+.panel {
+  background: var(--panel);
+  border-radius: 8px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel-tabs {
+  display: flex;
+  background: var(--panel-2);
+  flex: 0 0 auto;
+}
+
+.tab {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--text-mute);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 12px 0;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+}
+
+.tab:hover {
+  color: var(--text-dim);
+}
+
+.tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  background: var(--panel);
+}
+
+.tab-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+}
+
+.status-line {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
+}
+
+.status-line.alert {
+  color: #f0c419;
+}
+
+.status-line.over {
+  color: var(--accent-hi);
+}
+
+/* move list */
+.move-list {
+  display: grid;
+  grid-template-columns: 40px 1fr 1fr;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.move-list .num {
+  color: var(--text-mute);
+  padding: 5px 6px;
+  font-weight: 600;
+}
+
+.move-list .san {
+  padding: 5px 8px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+.move-list .row-even {
+  background: rgba(255, 255, 255, 0.022);
+}
+
+.move-list .san.latest {
+  background: var(--panel-3);
+  color: #fff;
+}
+
+/* Spell turns take their spell's colour, set inline. */
+.move-list .san.spell {
+  font-weight: 700;
+}
+
+.move-list .san.spell.latest {
+  background: var(--panel-3);
+}
+
+.event-log {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.event {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.event .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 7px;
+}
+
+
+/* engine panel */
+.engine-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.engine-title {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.engine-sub {
+  font-size: 12px;
+  color: var(--text-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.engine-note {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  background: var(--panel-2);
+  padding: 9px 11px;
+  border-radius: 6px;
+  margin: 0 0 12px;
+  border-left: 3px solid var(--accent);
+}
+
+.engine-note strong {
+  color: var(--text);
+}
+
+.engine-block {
+  margin-bottom: 14px;
+}
+
+.engine-block h4 {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-mute);
+  margin: 0 0 7px;
+  font-weight: 700;
+}
+
+.considered-list,
+.alt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.considered {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--panel-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.considered.picked {
+  background: #4a2140;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.considered .label {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+
+.considered .gain {
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.considered .gain.pos {
+  color: var(--accent-hi);
+}
+
+.considered .gain.neg {
+  color: #d3706e;
+}
+
+.alt {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13.5px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: var(--panel-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.alt .mv {
+  font-weight: 700;
+  min-width: 52px;
+}
+
+.alt .raw {
+  color: var(--text-mute);
+}
+
+.pv {
+  font-size: 13.5px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.muted {
+  color: var(--text-mute);
+  font-size: 13.5px;
+}
+
+/* rules panel */
+.thinking {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.thinking i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: blink 1.1s infinite ease-in-out;
+}
+
+.thinking i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.thinking i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1240px) {
+  :root {
+    --board-size: min(62vh, calc(100vw - 40px));
+  }
+  .layout {
+    flex-direction: column;
+    align-items: center;
+    overflow-y: auto;
+    /* MUST override the base `justify-content: center`. In row direction that
+       centres horizontally, but once this flips to a column it centres on the
+       scroll axis -- overflow then spills off BOTH ends and the top becomes
+       unreachable, because you cannot scroll above the scroll origin. */
+    justify-content: flex-start;
+    padding-bottom: 28px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sidebar,
+  .shop-column {
+    width: var(--board-size);
+    flex: 0 0 auto;
+    height: auto;
+  }
+  .shop-list {
+    overflow: visible;
+  }
+}
+
+/* Origin square of a two-step spell (swap / nudge). */
+.sq.origin-hl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 0 0 3px #ffffff;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.engine-warning {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #f0c419;
+  background: rgba(240, 196, 25, 0.09);
+  border-left: 3px solid #f0c419;
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin: 0 0 12px;
+}
+
+.considered {
+  --sp: var(--accent);
+  border-left: 3px solid var(--sp);
+}
+
+.considered.picked {
+  background: color-mix(in srgb, var(--sp) 20%, var(--panel-2));
+  box-shadow: inset 0 0 0 1px var(--sp);
+}
+
+.considered .pcost {
+  font-size: 11.5px;
+  color: var(--text-mute);
+  font-weight: 700;
+}
+
+
+/* ---------------- focused spell panel ---------------- */
+
+/* When a spell is armed the whole shop column collapses to just that spell,
+   the controls its current step needs, and a way out. */
+.armed-panel {
+  --sp: var(--accent);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--sp);
+  border-radius: 8px;
+  overflow: hidden;
+  animation: armed-in 0.14s ease-out;
+}
+
+@keyframes armed-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.armed-head {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 12px 8px;
+  background: color-mix(in srgb, var(--sp) 16%, var(--panel));
+}
+
+.armed-icon {
+  font-size: 30px;
+  color: var(--sp);
+  text-align: center;
+  line-height: 1;
+}
+
+.armed-name {
+  font-size: 22.5px;
+  font-weight: 800;
+}
+
+.armed-cost {
+  font-size: 25.5px;
+  font-weight: 800;
+  color: var(--sp);
+  font-variant-numeric: tabular-nums;
+}
+
+.armed-cost em {
+  font-size: 13.5px;
+  font-style: normal;
+  font-weight: 700;
+  opacity: 0.75;
+  margin-left: 1px;
+}
+
+.armed-blurb {
+  font-size: 16.5px;
+  line-height: 1.45;
+  color: var(--text-mute);
+  padding: 0 12px 10px;
+  background: color-mix(in srgb, var(--sp) 16%, var(--panel));
+  border-bottom: 1px solid var(--line);
+}
+
+.armed-body {
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.armed-prompt {
+  font-size: 19px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.piece-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.piece-option {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 9px;
+  cursor: pointer;
+  color: var(--text);
+  text-align: left;
+}
+
+.piece-option:hover {
+  background: var(--panel-3);
+  border-color: var(--sp);
+}
+
+.piece-option img {
+  width: 32px;
+  height: 32px;
+}
+
+.po-name {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.po-cost {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--sp);
+  font-variant-numeric: tabular-nums;
+}
+
+.armed-chosen {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: var(--panel-2);
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+
+.armed-chosen img {
+  width: 27px;
+  height: 27px;
+}
+
+.sqchip {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  color: #1c1a17;
+  background: var(--sp);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.armed-actions {
+  display: flex;
+  gap: 7px;
+  padding: 0 12px 11px;
+}
+
+.armed-btn {
+  flex: 1;
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  border-radius: 6px;
+  padding: 8px 0;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.armed-btn:hover {
+  filter: brightness(1.18);
+}
+
+.armed-btn.cancel {
+  background: transparent;
+  color: var(--text-dim);
+}
+
+.armed-btn.cancel:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  filter: none;
+}
+
+.armed-note {
+  font-size: 16px;
+  color: var(--text-mute);
+  padding: 0 12px 11px;
+  line-height: 1.4;
+}
+
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  background: var(--panel-3);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+.chosen-tag {
+  font-style: normal;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent-hi);
+  margin-left: auto;
+  text-transform: uppercase;
+}
+
+/* ---------------- info modal ---------------- */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+  display: grid;
+  place-items: center;
+  z-index: 200;
+  padding: 24px;
+  animation: fade-in 0.12s ease-out;
+}
+
+.modal-overlay[hidden] {
+  display: none;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  width: min(560px, 100%);
+  max-height: min(80vh, 700px);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+  animation: modal-in 0.14s ease-out;
+}
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.modal-title {
+  font-size: 24px;
+  font-weight: 800;
+  margin: 0;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--text-mute);
+  font-size: 36px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  font-family: inherit;
+}
+
+.modal-close:hover {
+  color: var(--text);
+}
+
+.modal-body {
+  padding: 16px 18px 18px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.modal-lede {
+  font-size: 19px;
+  line-height: 1.6;
+  color: var(--text-dim);
+  margin: 0 0 14px;
+}
+
+.modal-lede strong {
+  color: var(--text);
+}
+
+
+/* Spell reference cards inside the info modal. These live here rather than in the
+   sidebar section, where they were stranded when the Rules tab became a modal --
+   a sidebar-scoped edit had been silently resizing modal content. */
+.modal-body h3 {
+  font-size: 19.5px;
+  margin: 0 0 10px;
+}
+
+.modal-body p {
+  font-size: 19.5px;
+  line-height: 1.6;
+  color: var(--text-dim);
+  margin: 0 0 12px;
+}
+
+.rule-card {
+  --sp: var(--accent);
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  background: var(--panel-2);
+  border-left: 3px solid var(--sp);
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+
+.rtext {
+  min-width: 0;
+}
+
+.rule-card .ricon {
+  font-size: 30px;
+  line-height: 1;
+  text-align: center;
+  color: var(--sp);
+}
+
+.rule-card .rname {
+  font-size: 19.5px;
+  font-weight: 700;
+  margin-bottom: 3px;
+  color: var(--sp);
+}
+
+.rule-card .rdesc {
+  font-size: 18px;
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+
+/* Cost column, right-aligned against the row edge. */
+.rule-card .rcost {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- spell cast animation ---------------- */
+
+/* Both overlays use an 8x8 viewBox, so one unit is one square. */
+.fx-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* Square tints sit above the board's own highlights but BELOW the pieces
+   (.piece-layer is z-index 4), so a tinted square never washes out its piece. */
+.fx-under {
+  z-index: 3;
+}
+
+/* Rings sweep over everything. */
+.fx-over {
+  z-index: 30;
+}
+
+.spell-tint {
+  opacity: 0;
+  animation: spell-tint var(--ring-duration) ease-out forwards;
+}
+
+/* Flashes in quickly, holds while the ring crosses the board, then releases. */
+@keyframes spell-tint {
+  0% {
+    opacity: 0;
+  }
+  6% {
+    opacity: 0.6;
+  }
+  45% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.spell-ring {
+  fill: none;
+  stroke-width: 3;
+  /* Keeps the outline the same thickness however far the ring expands.
+     Without it the stroke scales too and the ring becomes a filled disc. */
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+  /* Near-linear on purpose. An ease-out curve front-loads the motion, which
+     spends most of the on-board sweep in the first fraction of the duration and
+     reads as a flash however long the animation nominally runs. */
+  animation: spell-ring var(--ring-duration) cubic-bezier(0.3, 0.15, 0.6, 1) forwards;
+  opacity: 0;
+}
+
+/* Scaled to 26x a half-square radius = ~1.6 board widths, so the ring clears the
+   far corner no matter which square it started from. The ring is only ON the
+   board for roughly the first third of that range, so opacity is held through
+   the sweep and released once it is past the edge. */
+@keyframes spell-ring {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  6% {
+    opacity: 0.95;
+  }
+  55% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(26);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spell-ring,
+  .spell-tint {
+    animation-duration: 1ms;
+  }
+}
+
+/* ---------------- shared-game viewer ---------------- */
+
+.replay-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-mute);
+}
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.rp-btn {
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1;
+  min-width: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.rp-btn:hover:not(:disabled) {
+  background: var(--panel-3);
+  border-color: var(--accent);
+}
+
+.rp-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.rp-flip {
+  margin-left: auto;
+}
+
+.rp-counter {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  min-width: 66px;
+  text-align: center;
+}
+
+.replay-error {
+  margin-top: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #f0c419;
+  background: rgba(240, 196, 25, 0.09);
+  border-left: 3px solid #f0c419;
+  padding: 9px 11px;
+  border-radius: 6px;
+}
+
+.replay-error[hidden] {
+  display: none;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  filter: none;
+}

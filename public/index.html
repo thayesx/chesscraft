@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chesscraft</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Texturina:ital,opsz,wght@0,12..72,100..900;1,12..72,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "chess.js": "/vendor/chess.js",
+          "shared/": "/shared/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">🔮</span>
+        <span>Chesscraft</span>
+      </div>
+      <div class="topbar-actions">
+        <label class="side-toggle">
+          Level
+          <select id="difficulty-select"></select>
+        </label>
+        <label class="side-toggle">
+          Play as
+          <select id="side-select">
+            <option value="w">White</option>
+            <option value="b">Black</option>
+          </select>
+        </label>
+        <button id="share-game" class="btn" title="Copy a link to this game">Share</button>
+        <button id="new-game" class="btn btn-primary">New Game</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- ---------- board column ---------- -->
+      <section class="board-column">
+        <div class="board-stack">
+          <div class="board-and-players">
+            <!-- opponent -->
+            <div class="player-bar" id="player-top">
+              <div class="avatar" data-who="ai">😈</div>
+              <div class="player-meta">
+                <div class="player-name">
+                  <span class="name" id="top-name">Chad</span>
+                  <span class="rating" id="top-rating">(~2400)</span>
+                  <span class="engine-tag" id="top-thinking" hidden></span>
+                </div>
+                <div class="captured" id="top-captured"></div>
+              </div>
+              <div class="gems" title="Gems earned from captures">
+                <span class="gem-icon">💎</span><span class="gem-value" id="top-gems">0</span>
+              </div>
+            </div>
+
+            <div class="board-wrap">
+              <div class="board" id="board"></div>
+              <div class="promo-overlay" id="promo-overlay" hidden></div>
+              <div class="board-toast" id="board-toast" hidden></div>
+            </div>
+
+            <!-- human -->
+            <div class="player-bar" id="player-bottom">
+              <div class="avatar" data-who="me">🧙</div>
+              <div class="player-meta">
+                <div class="player-name">
+                  <span class="name" id="bottom-name">You</span>
+                </div>
+                <div class="captured" id="bottom-captured"></div>
+              </div>
+              <div class="gems" title="Gems earned from captures">
+                <span class="gem-icon">💎</span><span class="gem-value" id="bottom-gems">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ---------- shop ---------- -->
+      <aside class="shop-column">
+        <div class="shop-head">
+          <div class="shop-title-row">
+            <span class="shop-title">Spells</span>
+            <button class="info-btn" id="info-open" aria-label="How spells work" title="How spells work">i</button>
+          </div>
+        </div>
+        <div class="shop-list" id="shop"></div>
+      </aside>
+
+      <!-- ---------- sidebar ---------- -->
+      <aside class="sidebar">
+        <div class="panel">
+          <div class="panel-tabs">
+            <button class="tab active" data-tab="moves">Moves</button>
+            <button class="tab" data-tab="engine">Engine</button>
+          </div>
+
+          <div class="tab-body" id="tab-moves">
+            <div class="status-line" id="status-line">White to move</div>
+            <div class="move-list" id="move-list"></div>
+            <div class="event-log" id="event-log"></div>
+          </div>
+
+          <div class="tab-body" id="tab-engine" hidden>
+            <div class="engine-head">
+              <span class="engine-title">Two-level search</span>
+              <span class="engine-sub" id="engine-timing">idle</span>
+            </div>
+            <p class="engine-note">
+              Stockfish evaluates chess. The layer above it prices spells by
+              <strong>measuring</strong> them &mdash; applying the effect and asking the engine
+              what changed.
+            </p>
+            <p class="engine-warning" id="engine-warning" hidden>
+              A frozen piece is "checking" the engine. Stockfish shares chess.js's view of
+              check and cannot see that a frozen piece does not attack, so it is playing
+              more cautiously than the rules require.
+            </p>
+            <div class="engine-block">
+              <h4>Purchases considered</h4>
+              <div id="engine-considered" class="considered-list">
+                <span class="muted">No spells held.</span>
+              </div>
+            </div>
+            <div class="engine-block">
+              <h4>Root moves</h4>
+              <div id="engine-alts" class="alt-list"><span class="muted">&mdash;</span></div>
+            </div>
+            <div class="engine-block">
+              <h4>Principal variation</h4>
+              <div id="engine-pv" class="pv"><span class="muted">&mdash;</span></div>
+            </div>
+          </div>
+
+        </div>
+        </div>
+      </aside>
+    </main>
+
+    <div class="modal-overlay" id="info-modal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="info-title">
+        <div class="modal-head">
+          <h2 class="modal-title" id="info-title">How spells work</h2>
+          <button class="modal-close" id="info-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body" id="info-body"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/js/main.js"></script>
+  </body>
+</html>
