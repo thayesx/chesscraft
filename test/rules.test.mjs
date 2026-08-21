@@ -143,6 +143,9 @@ console.log('\nNUDGE — own pieces only')
   const n = nudgeOptions(c, st, 0, 'w')
   ok(n.targetsBySource['d4'].includes('c3'), 'a pawn may be nudged diagonally backwards')
   ok(n.targetsBySource['d4'].length === 8, 'all 8 directions available on an empty board')
+  // A king-nudge is always a strictly worse king move (same empty-destination
+  // and safety rules, plus a fee), so the king is not a nudge source at all.
+  ok(!n.sources.includes('e1'), 'your own king cannot be nudged')
   ok(!n.sources.includes('e8'), 'enemy pieces cannot be nudged at all')
 
   const c2 = load('4k3/8/8/8/3P4/3N4/8/4K3 w - - 0 1')

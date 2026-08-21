@@ -94,7 +94,7 @@ export const SPELL_TYPES = {
     cost: 2,
     color: '#f2c14e',
     icon: '↗',
-    blurb: 'Move one of your own pieces one square in any direction, onto an empty square.',
+    blurb: 'Move one of your own pieces one square in any direction, onto an empty square. Not your king.',
   },
   TELEPORT: {
     id: 'TELEPORT',
@@ -539,6 +539,10 @@ export function nudgeOptions(chess, state, ply, color) {
   for (const from of Object.keys(board)) {
     const p = board[from]
     if (p.color !== color) continue
+    // Not the king: a king-nudge requires an empty destination and passes the
+    // same safety check as a king MOVE, so it always duplicates a free move at
+    // +2 gems -- a pure trap option.
+    if (p.type === 'k') continue
     if (frozen.has(from)) continue // a frozen piece cannot be moved at all
 
     const f = fileIdx(from)
