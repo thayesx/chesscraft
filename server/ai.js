@@ -49,6 +49,9 @@ export const AI_CONFIG = {
   // A spell must beat the move it replaces by this much to be worth buying.
   // Gems have option value, so we lean toward saving them.
   useThreshold: 45,
+  // Restrict which spells may be considered. null = all. Used by the balance
+  // harness to pit single-spell strategies against each other.
+  allowSpells: null,
 }
 
 const CP = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 }
@@ -79,7 +82,15 @@ function centrality(square) {
  * good move never found, so they matter.
  */
 export function enumerateBuys(chess, state, ply, color, cfg = AI_CONFIG, hints = {}) {
-  const shop = shopOptions(chess, state, ply, color)
+  const allowed = cfg.allowSpells
+  const shopAll = shopOptions(chess, state, ply, color)
+  // A policy may be limited to a subset of spells; anything excluded simply
+  // reads as unusable, so the rest of this function needs no special cases.
+  const shop = allowed
+    ? Object.fromEntries(
+        Object.entries(shopAll).map(([k, v]) => [k, allowed.includes(k) ? v : { ...v, usable: false, affordable: false }]),
+      )
+    : shopAll
   const board = boardMap(chess)
   const theirKing = kingSquare(board, opposite(color))
   const ourKing = kingSquare(board, color)

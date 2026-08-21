@@ -15,8 +15,10 @@ import { EventEmitter } from 'node:events'
 const DEFAULT_BIN = process.env.STOCKFISH_PATH || 'stockfish'
 
 export class Engine extends EventEmitter {
-  constructor({ bin = DEFAULT_BIN, threads = 2, hashMb = 128 } = {}) {
+  constructor({ bin = DEFAULT_BIN, threads = 2, hashMb = 128, searchTimeoutMs = 60000, startTimeoutMs = 10000 } = {}) {
     super()
+    this.searchTimeoutMs = searchTimeoutMs
+    this.startTimeoutMs = startTimeoutMs
     this.bin = bin
     this.threads = threads
     this.hashMb = hashMb
@@ -25,6 +27,8 @@ export class Engine extends EventEmitter {
     this.queue = Promise.resolve()
     this.currentMultiPv = 1
     this.strengthKey = null
+    this.dead = false
+    this.inflight = null // { fail } for the search currently running
     this.eloRange = null // filled in from the engine's own `uci` output
     this.idName = null
     this.buffer = ''
@@ -33,6 +37,10 @@ export class Engine extends EventEmitter {
   async start() {
     if (this.ready) return this.ready
     this.ready = new Promise((resolve, reject) => {
+      let handshakeDone = false
+      const startTimer = setTimeout(() => {
+        if (!handshakeDone) reject(new Error(`Stockfish did not complete its UCI handshake in ${this.startTimeoutMs}ms`))
+      }, this.startTimeoutMs)
       try {
         this.proc = spawn(this.bin, [], { stdio: ['pipe', 'pipe', 'pipe'] })
       } catch (err) {
@@ -48,7 +56,27 @@ export class Engine extends EventEmitter {
       this.proc.stdout.on('data', (chunk) => this.#onData(chunk))
       this.proc.stderr.setEncoding('utf8')
       this.proc.stderr.on('data', (d) => this.emit('stderr', d))
-      this.proc.on('exit', (code) => this.emit('exit', code))
+      const die = (why) => {
+        // If we never finished the handshake, the caller is still awaiting
+        // start() -- reject it rather than leaving that await dangling.
+        if (!handshakeDone) reject(new Error(`Stockfish ${why} before it was ready`))
+        // A dead engine used to be silent: `search()` waits on a `bestmove` line
+        // that can never arrive, so its pool slot is never released and every
+        // later request queues behind it forever. Fail loudly instead.
+        this.dead = true
+        this.ready = null
+        this.proc = null
+        this.strengthKey = null
+        this.currentMultiPv = 1
+        const flight = this.inflight
+        this.inflight = null
+        if (flight) flight.fail(new Error(`Stockfish ${why}`))
+        this.emit('died', why)
+      }
+      this.proc.on('exit', (code) => {
+        this.emit('exit', code)
+        die(`exited (code ${code})`)
+      })
 
       const onLine = (line) => {
         // Option ranges vary by build: Stockfish 15.1 caps UCI_Elo at 1350..2850,
@@ -63,12 +91,22 @@ export class Engine extends EventEmitter {
           this.off('line', onLine)
           this.#send(`setoption name Threads value ${this.threads}`)
           this.#send(`setoption name Hash value ${this.hashMb}`)
-          this.#waitFor('readyok', () => resolve(this)).catch(reject)
+          this.#waitFor('readyok', () => {
+            handshakeDone = true
+            clearTimeout(startTimer)
+            this.dead = false
+            resolve(this)
+          }).catch(reject)
           this.#send('isready')
         }
       }
       this.on('line', onLine)
       this.#send('uci')
+    })
+    this.ready.catch(() => {
+      // Clear the cached rejection so a later call can retry rather than
+      // inheriting this failure forever.
+      this.ready = null
     })
     return this.ready
   }
@@ -170,7 +208,22 @@ export class Engine extends EventEmitter {
       const lines = new Map()
       let bestmove = null
 
-      const done = new Promise((resolve) => {
+      const done = new Promise((resolve, reject) => {
+        let settled = false
+        const finish = (fn, arg) => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          this.off('line', onLine)
+          this.inflight = null
+          fn(arg)
+        }
+        // Backstop: nothing in this wrapper may wait forever.
+        const timer = setTimeout(
+          () => finish(reject, new Error(`Stockfish did not answer within ${this.searchTimeoutMs}ms`)),
+          this.searchTimeoutMs,
+        )
+        this.inflight = { fail: (err) => finish(reject, err) }
         const onLine = (line) => {
           if (line.startsWith('info ') && line.includes(' pv ')) {
             const parsed = parseInfoLine(line)
@@ -178,12 +231,16 @@ export class Engine extends EventEmitter {
           } else if (line.startsWith('bestmove')) {
             const parts = line.split(/\s+/)
             bestmove = parts[1] === '(none)' ? null : parts[1]
-            this.off('line', onLine)
-            resolve()
+            finish(resolve)
           }
         }
         this.on('line', onLine)
       })
+      // `done` is created here but not awaited until several `isready` round
+      // trips later. If the engine dies inside that window it would reject with
+      // no handler attached and take the process down, so mark it handled now --
+      // the real handling still happens at `await done` below.
+      done.catch(() => {})
 
       this.#send('ucinewgame')
       const readyWait = this.#waitFor('readyok')
@@ -308,6 +365,9 @@ export function parseInfoLine(line) {
 export class EnginePool {
   constructor({ size = 3, threads = 1, hashMb = 64 } = {}) {
     this.size = size
+    this.threads = threads
+    this.hashMb = hashMb
+    this.replacements = 0
     this.engines = Array.from({ length: size }, () => new Engine({ threads, hashMb }))
     this.idle = [...this.engines]
     this.waiters = []
@@ -336,14 +396,39 @@ export class EnginePool {
     else this.idle.push(engine)
   }
 
-  async run(fn) {
+  /**
+   * Borrow an engine and run `fn` against it.
+   *
+   * An engine dying mid-search is transient infrastructure trouble, not a
+   * caller error, so it is absorbed here: the slot is replaced and the work is
+   * retried once on a healthy engine. Only a second failure reaches the caller.
+   */
+  async run(fn, { retry = true } = {}) {
     await this.start()
-    const engine = await this.#acquire()
+    let engine = await this.#acquire()
     try {
       return await fn(engine)
+    } catch (err) {
+      if (retry && (engine.dead || /not running|exited|did not answer/i.test(err.message || ''))) {
+        this.#release(this.#respawn(engine))
+        engine = null
+        return this.run(fn, { retry: false })
+      }
+      throw err
     } finally {
-      this.#release(engine)
+      if (engine) this.#release(engine.dead ? this.#respawn(engine) : engine)
     }
+  }
+
+  /** Swap a dead engine for a fresh one, preserving its slot. */
+  #respawn(dead) {
+    const i = this.engines.indexOf(dead)
+    const fresh = new Engine({ threads: this.threads, hashMb: this.hashMb })
+    if (i !== -1) this.engines[i] = fresh
+    this.replacements = (this.replacements || 0) + 1
+    // Start it in the background; callers await start() anyway.
+    fresh.start().catch(() => {})
+    return fresh
   }
 
   /** Apply the same handicap to every process in the pool. */
