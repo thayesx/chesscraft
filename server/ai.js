@@ -196,7 +196,7 @@ function enemyMobility(chess, color) {
 }
 
 /** Score a spell buy by applying it to a scratch board and asking the engine. */
-async function scoreBuy(pool, chess, state, action, color, ply, cfg) {
+export async function scoreBuy(pool, chess, state, action, color, ply, cfg) {
   const probe = loadFen(chess.fen())
   const scratch = cloneState(state)
   const applied = applySpell(probe, scratch, color, action, ply)

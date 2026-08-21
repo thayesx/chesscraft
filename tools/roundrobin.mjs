@@ -1,0 +1,106 @@
+/**
+ * Phase 1a: round-robin tournament, kits included.
+ *
+ * Mono-policies vs a baseline can only catch single-spell dominance; a dominant
+ * STRATEGY usually emerges from a synergy, so every policy plays every other.
+ * Per-pairing counts stay indicative (±14pp at cap 36); the load-bearing number
+ * is each policy's AGGREGATE score across all opponents, whose interval tightens
+ * with 9x the games.
+ *
+ *   node tools/roundrobin.mjs [cap] [depth] [policyCsv]
+ */
+import os from 'node:os'
+import { EnginePool } from '../server/engine.js'
+import { playGame, policies, makeOpenings } from './selfplay.mjs'
+import { AI_CONFIG } from '../server/ai.js'
+import { wilson, fmtPct } from './stats.mjs'
+
+const CAP = Number(process.argv[2] || 36)
+const DEPTH = Number(process.argv[3] || 4)
+const CONCURRENCY = Math.max(2, Math.min(8, os.cpus().length - 1))
+
+Object.assign(AI_CONFIG, { maxFreeze: 3, maxRevive: 3, maxSwap: 3, maxNudge: 3, maxTeleport: 3, multiPv: 3 })
+
+const P = policies()
+const NAMES = process.argv[4] ? process.argv[4].split(',') : Object.keys(P)
+for (const n of NAMES) if (!P[n]) throw new Error(`unknown policy ${n}`)
+
+const OPENINGS = makeOpenings(Math.ceil(CAP / 2), 8)
+const pool = new EnginePool({ size: CONCURRENCY, threads: 1, hashMb: 32 })
+await pool.start()
+
+console.log(`\nPhase 1a round-robin — ${NAMES.length} policies, ${CAP} games/pairing, depth ${DEPTH}\n`)
+const t0 = Date.now()
+
+const totals = Object.fromEntries(NAMES.map((n) => [n, { score: 0, n: 0 }]))
+const cell = {}
+
+/** All games of one pairing, openings mirrored across colours. */
+async function pairing(a, b) {
+  const tasks = Array.from({ length: CAP }, (_, i) => async () => {
+    const aWhite = i % 2 === 0
+    const opening = OPENINGS[(i >> 1) % OPENINGS.length]
+    const r = await playGame(pool, aWhite ? P[a] : P[b], aWhite ? P[b] : P[a], { depth: DEPTH, opening })
+    const aColor = aWhite ? 'w' : 'b'
+    return r.winner === aColor ? 1 : r.winner ? 0 : 0.5
+  })
+  const results = []
+  let next = 0
+  await Promise.all(
+    Array.from({ length: CONCURRENCY }, async () => {
+      while (next < tasks.length) {
+        const i = next++
+        results[i] = await tasks[i]()
+      }
+    }),
+  )
+  return results.reduce((s, x) => s + x, 0)
+}
+
+for (let i = 0; i < NAMES.length; i++) {
+  for (let j = i + 1; j < NAMES.length; j++) {
+    const a = NAMES[i]
+    const b = NAMES[j]
+    process.stdout.write(`   ${a} vs ${b}...`.padEnd(46) + '\r')
+    const aScore = await pairing(a, b)
+    cell[`${a}|${b}`] = aScore / CAP
+    totals[a].score += aScore
+    totals[a].n += CAP
+    totals[b].score += CAP - aScore
+    totals[b].n += CAP
+  }
+}
+
+console.log('AGGREGATE (each policy across all opponents; the number that carries weight)\n')
+const ranked = NAMES.map((n) => ({ n, w: wilson(totals[n].score, totals[n].n) })).sort((x, y) => y.w.p - x.w.p)
+for (const { n, w } of ranked) {
+  const flag = w.lo > 0.55 ? '  << DOMINANT' : w.hi < 0.45 ? '  << WEAK' : ''
+  console.log(`   ${n.padEnd(15)} ${fmtPct(w).padStart(9)}  (${totals[n].n} games)${flag}`)
+}
+
+console.log('\nPAIRWISE MATRIX (row score vs column; ±14pp each — indicative only)\n')
+const short = (n) => n.replace('only-', '').replace('kit-', 'k:').slice(0, 7)
+console.log('           ' + NAMES.map((n) => short(n).padStart(8)).join(''))
+for (const a of NAMES) {
+  const row = NAMES.map((b) => {
+    if (a === b) return '      --'
+    const v = cell[`${a}|${b}`] ?? (cell[`${b}|${a}`] !== undefined ? 1 - cell[`${b}|${a}`] : null)
+    return v === null ? '       ?' : `${(v * 100).toFixed(0)}%`.padStart(8)
+  }).join('')
+  console.log(`   ${short(a).padEnd(8)}${row}`)
+}
+
+// Worst pairwise result per policy: a dominant strategy has no bad matchup.
+console.log('\nWORST MATCHUP (dominance means even the worst is above 50%)\n')
+for (const { n } of ranked) {
+  let worst = null
+  for (const b of NAMES) {
+    if (b === n) continue
+    const v = cell[`${n}|${b}`] ?? 1 - cell[`${b}|${n}`]
+    if (worst === null || v < worst.v) worst = { b, v }
+  }
+  if (worst) console.log(`   ${n.padEnd(15)} ${(worst.v * 100).toFixed(0)}% vs ${worst.b}`)
+}
+
+console.log(`\nfinished in ${((Date.now() - t0) / 1000).toFixed(0)}s\n`)
+await pool.quit()

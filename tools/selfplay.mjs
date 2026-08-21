@@ -26,6 +26,16 @@ export function policies() {
   for (const s of SPELL_ORDER) {
     out[`only-${s}`] = { label: `only ${s.toLowerCase()}`, cfg: { allowSpells: [s] } }
   }
+  // Two-spell kits: dominance usually emerges from synergies, not single spells,
+  // so mono-policies alone cannot catch it.
+  const KITS = {
+    'kit-emergency': ['FREEZE', 'TELEPORT'], // the two check-answering tools
+    'kit-value': ['REVIVE', 'NUDGE'], // cheap material + cheap tempo
+    'kit-active': ['SWAP', 'REVIVE'], // piece activity + material
+  }
+  for (const [name, spells] of Object.entries(KITS)) {
+    out[name] = { label: spells.map((x) => x.toLowerCase()).join('+'), cfg: { allowSpells: spells } }
+  }
   return out
 }
 
