@@ -1,3 +1,5 @@
+import { buildSpellAction } from './actions.mjs'
+
 const B = 'http://localhost:3000'
 // Each suite plays in its own game; without an id the server would hand out a
 // fresh board on every single request.
@@ -31,7 +33,7 @@ async function step(st) {
 console.log('GEMS ECONOMY')
 let s = await post('/api/new', { seed: 11, humanColor: 'w' })
 ok(s.gems.w === 0 && s.gems.b === 0, 'both sides start on 0 gems')
-ok(Object.keys(s.shop).length === 5, 'shop lists 5 spells')
+ok(Object.keys(s.shop).length === 7, 'shop lists 7 spells')
 ok(!Object.values(s.shop).some((e) => e.usable), 'nothing is usable at 0 gems')
 
 // Play into a capture: 1.e4 d5 2.exd5 -- white takes a pawn.
@@ -68,13 +70,7 @@ ok(affordable.length > 0, 'reached a usable spell (this section must not be skip
 {
   const [type, entry] = affordable[0]
   const before = { pts: s.gems.w, turn: s.turn, ply: s.ply, hist: s.history.length }
-  let act
-  if (type === 'FREEZE') act = { type, square: entry.targets[0] }
-  // `usable` means SOME piece is affordable -- not necessarily the first one.
-  else if (type === 'REVIVE') { const p = entry.pieces.find((x) => x.cost <= s.gems.w); act = { type, piece: p.piece, square: p.squares[0] } }
-  else if (type === 'SWAP') { const a = entry.squares[0]; act = { type, from: a, to: entry.partners[a][0] } }
-  else if (type === 'NUDGE') { const f = entry.sources[0]; act = { type, from: f, to: entry.targetsBySource[f][0] } }
-    else act = { type, to: entry.squares[0] } // TELEPORT
+  const act = buildSpellAction(type, entry, s.gems.w)
 
   let rejected = false
   try { await post('/api/move', { spell: act, from: 'a2', to: 'a3' }) } catch { rejected = true }

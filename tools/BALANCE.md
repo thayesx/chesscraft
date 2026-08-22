@@ -87,3 +87,15 @@ Open Phase 3 question: Revive's usage dominance (77% of purchases, top choice
 in every stratum) is a monopoly, not a mispricing -- demand barely responds to
 price because it is the only material spell. Competition or a per-game cap are
 the levers, not gems.
+
+## Design criterion (2026-08-22)
+
+A spell should produce a position evaluable with pure chess knowledge: movement
+spells add edges to chess's game tree; immunity-style spells add states chess
+has no vocabulary for. Freeze stays as the lone, contained exception. This is
+why Sidestep (2) and Poke (2) joined the roster as the cheap early-game spells
+and Ward/Stonewall were rejected.
+
+Note: the pawn-strand rule means a back-rank piece can never sidestep with a
+rank-2 pawn, so Sidestep's early game is back-rank reorganisation, not the
+fianchetto -- Poke is the true early-game spell.

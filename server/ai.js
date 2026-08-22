@@ -46,6 +46,8 @@ export const AI_CONFIG = {
   maxSwap: 8,
   maxNudge: 6,
   maxTeleport: 6,
+  maxSidestep: 6,
+  maxPoke: 6,
   // A spell must beat the move it replaces by this much to be worth buying.
   // Gems have option value, so we lean toward saving them.
   useThreshold: 45,
@@ -161,6 +163,43 @@ export function enumerateBuys(chess, state, ply, color, cfg = AI_CONFIG, hints =
     }
     scored.sort((x, y) => y._score - x._score)
     out.push(...scored.slice(0, cfg.maxNudge))
+  }
+
+  // SIDESTEP -- the adjacent subset of swap, same heuristic.
+  if (shop.SIDESTEP.usable) {
+    const scored = []
+    const seen = new Set()
+    for (const a of shop.SIDESTEP.squares) {
+      for (const b of shop.SIDESTEP.partners[a] || []) {
+        const key = a < b ? `${a}${b}` : `${b}${a}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        const pa = board[a]
+        const pb = board[b]
+        let score = 0
+        for (const [piece, from, to] of [[pa, a, b], [pb, b, a]]) {
+          const closer = distanceTo(from, theirKing) - distanceTo(to, theirKing)
+          score += CP[piece.type] * 0.02 * closer + centrality(to)
+        }
+        scored.push({ type: 'SIDESTEP', from: a, to: b, _score: score })
+      }
+    }
+    scored.sort((x, y) => y._score - x._score)
+    out.push(...scored.slice(0, cfg.maxSidestep))
+  }
+
+  // POKE -- shove valuable enemies away from the centre and their king's defence.
+  if (shop.POKE.usable) {
+    const scored = []
+    for (const from of shop.POKE.sources) {
+      for (const to of shop.POKE.targetsBySource[from] || []) {
+        const piece = board[from]
+        const away = distanceTo(to, theirKing) - distanceTo(from, theirKing)
+        scored.push({ type: 'POKE', from, to, _score: CP[piece.type] * 0.02 * away - centrality(to) * 2 })
+      }
+    }
+    scored.sort((x, y) => y._score - x._score)
+    out.push(...scored.slice(0, cfg.maxPoke))
   }
 
   // TELEPORT -- king safety is the whole point, so favour corners and distance

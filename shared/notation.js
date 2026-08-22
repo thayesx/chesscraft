@@ -21,6 +21,8 @@ export const SPELL_TOKENS = {
   SWAP: 'Sw',
   TELEPORT: 'Te',
   REVIVE: 'Rv',
+  SIDESTEP: 'Sd', // 'S' is not a piece letter in English SAN, so no collision
+  POKE: 'Pk', // capital P is not used by pawn SAN either
 }
 
 export const TOKEN_SPELLS = Object.fromEntries(Object.entries(SPELL_TOKENS).map(([k, v]) => [v, k]))
@@ -34,7 +36,7 @@ export function spellToken(action) {
   const p = SPELL_TOKENS[action.type]
   if (!p) return null
   if (action.type === 'REVIVE') return `${p}${action.piece.toUpperCase()}${action.square}`
-  if (action.type === 'SWAP' || action.type === 'NUDGE') return `${p}${action.from}${action.to}`
+  if (['SWAP', 'NUDGE', 'SIDESTEP', 'POKE'].includes(action.type)) return `${p}${action.from}${action.to}`
   if (action.type === 'TELEPORT') return `${p}${action.to}`
   return `${p}${action.square}`
 }
@@ -57,7 +59,7 @@ export function parseSpellToken(token) {
   if (!type) return null
   const rest = token.slice(2)
   if (type === 'REVIVE') return { type, piece: rest[0]?.toLowerCase(), square: rest.slice(1) }
-  if (type === 'SWAP' || type === 'NUDGE') return { type, from: rest.slice(0, 2), to: rest.slice(2, 4) }
+  if (['SWAP', 'NUDGE', 'SIDESTEP', 'POKE'].includes(type)) return { type, from: rest.slice(0, 2), to: rest.slice(2, 4) }
   if (type === 'TELEPORT') return { type, to: rest }
   return { type, square: rest }
 }

@@ -117,23 +117,23 @@ export function passTurn(g) {
 export function spellSan(action) {
   const icon = SPELL_TYPES[action.type].icon
   if (action.type === 'REVIVE') return `${icon}${action.piece.toUpperCase()}${action.square}`
-  if (action.type === 'SWAP') return `${icon}${action.from}${action.to}`
-  if (action.type === 'NUDGE') return `${icon}${action.from}-${action.to}`
+  if (action.type === 'SWAP' || action.type === 'SIDESTEP') return `${icon}${action.from}${action.to}`
+  if (action.type === 'NUDGE' || action.type === 'POKE') return `${icon}${action.from}-${action.to}`
   if (action.type === 'TELEPORT') return `${icon}${action.to}`
   return `${icon}${action.square}`
 }
 
 /** Squares a cast should radiate from -- Swap touches two, everything else one. */
 export function spellOrigins(action) {
-  if (action.type === 'SWAP') return [action.from, action.to]
-  if (action.type === 'NUDGE' || action.type === 'TELEPORT') return [action.to]
+  if (action.type === 'SWAP' || action.type === 'SIDESTEP') return [action.from, action.to]
+  if (action.type === 'NUDGE' || action.type === 'POKE' || action.type === 'TELEPORT') return [action.to]
   return [action.square]
 }
 
 export function spellHighlight(action) {
   if (action.type === 'REVIVE') return { from: action.square, to: action.square }
-  if (action.type === 'SWAP') return { from: action.from, to: action.to }
-  if (action.type === 'NUDGE') return { from: action.from, to: action.to }
+  if (action.type === 'SWAP' || action.type === 'SIDESTEP') return { from: action.from, to: action.to }
+  if (action.type === 'NUDGE' || action.type === 'POKE') return { from: action.from, to: action.to }
   if (action.type === 'TELEPORT') return { from: action.from, to: action.to }
   return null // freeze paints its own target
 }

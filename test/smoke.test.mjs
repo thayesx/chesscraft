@@ -1,3 +1,5 @@
+import { buildSpellAction } from './actions.mjs'
+
 /** Plays full games to shake out crashes, rule violations and slow paths. */
 const B = 'http://localhost:3000'
 // Each suite plays in its own game; without an id the server would hand out a
@@ -23,12 +25,7 @@ for (let turn = 0; turn < 70 && !s.status.over; turn++) {
     // With no legal moves but gems in hand, buying is the ONLY legal turn.
     if (affordable.length && (turn % 3 === 0 || !s.moves.length)) {
       const [type, entry] = affordable[Math.floor(Math.random() * affordable.length)]
-      let act
-      if (type === 'FREEZE') act = { type, square: entry.targets[0] }
-      else if (type === 'REVIVE') { const p = entry.pieces.find((x) => x.cost <= s.gems.w); act = { type, piece: p.piece, square: p.squares[0] } }
-      else if (type === 'SWAP') { const a = entry.squares[0]; act = { type, from: a, to: entry.partners[a][0] } }
-      else if (type === 'NUDGE') { const f = entry.sources[0]; act = { type, from: f, to: entry.targetsBySource[f][0] } }
-    else act = { type, to: entry.squares[0] } // TELEPORT
+      const act = buildSpellAction(type, entry, s.gems.w)
       s = await post('/api/move', { spell: act })
       humanBuys++; bought[type] = (bought[type] || 0) + 1
       if (s._ms > slowest) { slowest = s._ms; slowestWhat = `human ${type}` }

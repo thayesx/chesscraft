@@ -5,6 +5,7 @@
  * graveyard, freeze timers and affordability are re-derived rather than trusted.
  */
 import { replayGame } from '../shared/game.js'
+import { buildSpellAction } from './actions.mjs'
 import { decodeGame, spellToken, parseSpellToken, isSpellToken } from '../shared/notation.js'
 
 const B = 'http://localhost:3000'
@@ -26,6 +27,8 @@ console.log('TOKEN ROUND-TRIP')
     { type: 'SWAP', from: 'f1', to: 'g1' },
     { type: 'TELEPORT', to: 'e2' },
     { type: 'REVIVE', piece: 'q', square: 'd8' },
+    { type: 'SIDESTEP', from: 'e1', to: 'f1' },
+    { type: 'POKE', from: 'd5', to: 'c5' },
   ]
   for (const c of cases) {
     const t = spellToken(c)
@@ -47,12 +50,7 @@ console.log('\nA PLAYED GAME REPLAYS EXACTLY')
       const usable = Object.entries(s.shop).find(([, e]) => e.usable)
       if (usable && casts < 4) {
         const [type, e] = usable
-        let act
-        if (type === 'FREEZE') act = { type, square: e.targets[0] }
-        else if (type === 'REVIVE') { const pc = e.pieces.find((x) => x.cost <= s.gems.w); act = { type, piece: pc.piece, square: pc.squares[0] } }
-        else if (type === 'SWAP') { const a = e.squares[0]; act = { type, from: a, to: e.partners[a][0] } }
-        else if (type === 'NUDGE') { const f = e.sources[0]; act = { type, from: f, to: e.targetsBySource[f][0] } }
-        else act = { type, to: e.squares[0] }
+        const act = buildSpellAction(type, e, s.gems.w)
         s = await call('/api/move', { spell: act })
         casts++
         continue

@@ -1,5 +1,6 @@
 /** The /game/<notation> viewer, driven in a real DOM. */
 import { register } from 'node:module'
+import { buildSpellAction } from './actions.mjs'
 import { bootDom } from './dom.mjs'
 
 // Resolve the `shared/` prefix the way the browser's import map does.
@@ -32,12 +33,7 @@ for (let i = 0; i < 40 && !live.status.over; i++) {
     const usable = Object.entries(live.shop).find(([, e]) => e.usable)
     if (usable && casts < 2) {
       const [type, e] = usable
-      let act
-      if (type === 'FREEZE') act = { type, square: e.targets[0] }
-      else if (type === 'REVIVE') { const pc = e.pieces.find((x) => x.cost <= live.gems.w); act = { type, piece: pc.piece, square: pc.squares[0] } }
-      else if (type === 'SWAP') { const a = e.squares[0]; act = { type, from: a, to: e.partners[a][0] } }
-      else if (type === 'NUDGE') { const f = e.sources[0]; act = { type, from: f, to: e.targetsBySource[f][0] } }
-      else act = { type, to: e.squares[0] }
+      const act = buildSpellAction(type, e, live.gems.w)
       live = await api('/api/move', { spell: act }); casts++; continue
     }
     if (!live.moves.length) break

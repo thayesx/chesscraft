@@ -30,7 +30,7 @@ export let REVIVE_SURCHARGE = 2
  * shop, AI, serializer -- sees the new prices with no special cases.
  * Call with no arguments to restore the defaults.
  */
-const DEFAULT_COSTS = { FREEZE: 4, SWAP: 6, NUDGE: 3, TELEPORT: 7 }
+const DEFAULT_COSTS = { FREEZE: 4, SWAP: 6, NUDGE: 3, TELEPORT: 7, SIDESTEP: 2, POKE: 2 }
 const DEFAULT_SURCHARGE = 2
 
 export function configureCosts({ costs = {}, reviveSurcharge } = {}) {
@@ -95,6 +95,22 @@ export const SPELL_TYPES = {
     color: '#f2c14e',
     icon: '↗',
     blurb: 'Move one of your own pieces one square in any direction, onto an empty square. Not your king.',
+  },
+  SIDESTEP: {
+    id: 'SIDESTEP',
+    name: 'Sidestep',
+    cost: 2,
+    color: '#5eead4',
+    icon: '⇋',
+    blurb: 'Swap two of your own adjacent pieces. Not your king.',
+  },
+  POKE: {
+    id: 'POKE',
+    name: 'Poke',
+    cost: 2,
+    color: '#fb923c',
+    icon: '➤',
+    blurb: 'Push an enemy piece one square in any direction, onto an empty square. Not the king.',
   },
   TELEPORT: {
     id: 'TELEPORT',
@@ -530,6 +546,58 @@ export function swapOptions(chess, state, ply, color) {
   return { squares: Object.keys(partners), partners }
 }
 
+/**
+ * SIDESTEP: swap two of your OWN adjacent pieces -- the 2-gem sibling of Swap.
+ * Same exclusions (no king, no same-type no-ops, no stranded pawns), plus the
+ * pieces must touch. The opening use is the point: a bishop exchanging places
+ * with the pawn in front of it is an instant fianchetto.
+ */
+export function sidestepOptions(chess, state, ply, color) {
+  const full = swapOptions(chess, state, ply, color)
+  const partners = {}
+  for (const a of full.squares) {
+    const near = (full.partners[a] || []).filter((b) => kingDistance(a, b) === 1)
+    if (near.length) partners[a] = near
+  }
+  return { squares: Object.keys(partners), partners }
+}
+
+/**
+ * POKE: push an ENEMY piece (never the king) one square onto an empty square.
+ * The return of the original spec's nudge-enemy, as the cheap interactive spell.
+ * A frozen piece cannot be poked, and the result must leave the caster's own
+ * king safe (poking a pinner free, say, is checked like everything else).
+ */
+export function pokeOptions(chess, state, ply, color) {
+  const board = boardMap(chess)
+  const frozen = frozenSquares(chess, state, ply)
+  const targets = {}
+  for (const from of Object.keys(board)) {
+    const p = board[from]
+    if (p.color === color) continue
+    if (p.type === 'k') continue
+    if (frozen.has(from)) continue
+    const f = fileIdx(from)
+    const r = rankIdx(from)
+    const list = []
+    for (const [df, dr] of NUDGE_DELTAS) {
+      const nf = f + df
+      const nr = r + dr
+      if (!onBoard(nf, nr)) continue
+      const to = sqName(nf, nr)
+      if (board[to]) continue
+      if (pawnWouldStrand(p, to)) continue
+      const after = { ...board }
+      delete after[from]
+      after[to] = p
+      if (!resultIsSafe(after, state, ply, color)) continue
+      list.push(to)
+    }
+    if (list.length) targets[from] = list
+  }
+  return { sources: Object.keys(targets), targetsBySource: targets }
+}
+
 /** NUDGE: one of your own pieces, one square in any direction, onto an empty square. */
 export function nudgeOptions(chess, state, ply, color) {
   const board = boardMap(chess)
@@ -657,6 +725,16 @@ export function shopOptions(chess, state, ply, color) {
     ...nudge,
   }
 
+  for (const [key, gen] of [['SIDESTEP', sidestepOptions], ['POKE', pokeOptions]]) {
+    const cost = SPELL_TYPES[key].cost
+    const affordable = gems >= cost
+    const opts = affordable
+      ? gen(chess, state, ply, color)
+      : key === 'SIDESTEP' ? { squares: [], partners: {} } : { sources: [], targetsBySource: {} }
+    const usable = affordable && ((opts.squares && opts.squares.length > 0) || (opts.sources && opts.sources.length > 0))
+    out[key] = { cost, affordable, usable, ...opts }
+  }
+
   const tpCost = SPELL_TYPES.TELEPORT.cost
   const tpAffordable = gems >= tpCost
   const tp = tpAffordable ? teleportOptions(chess, state, ply, color) : { from: null, squares: [] }
@@ -754,6 +832,31 @@ export function applySpell(chess, state, color, action, ply) {
       if (f.square === action.from) f.square = action.to
       else if (f.square === action.to) f.square = action.from
     }
+    result = sanitizeCastling(chess)
+  } else if (type === 'SIDESTEP') {
+    const opts = sidestepOptions(chess, state, ply, color)
+    if (!opts.partners[action.from] || !opts.partners[action.from].includes(action.to)) {
+      return { ok: false, error: 'Cannot sidestep those pieces' }
+    }
+    const a = chess.get(action.from)
+    const b = chess.get(action.to)
+    chess.remove(action.from)
+    chess.remove(action.to)
+    chess.put({ type: a.type, color: a.color }, action.to)
+    chess.put({ type: b.type, color: b.color }, action.from)
+    for (const f of state.frozen) {
+      if (f.square === action.from) f.square = action.to
+      else if (f.square === action.to) f.square = action.from
+    }
+    result = sanitizeCastling(chess)
+  } else if (type === 'POKE') {
+    const opts = pokeOptions(chess, state, ply, color)
+    if (!opts.targetsBySource[action.from] || !opts.targetsBySource[action.from].includes(action.to)) {
+      return { ok: false, error: 'Cannot poke that piece there' }
+    }
+    const p = chess.get(action.from)
+    chess.remove(action.from)
+    chess.put({ type: p.type, color: p.color }, action.to)
     result = sanitizeCastling(chess)
   } else if (type === 'NUDGE') {
     const opts = nudgeOptions(chess, state, ply, color)

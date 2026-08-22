@@ -4,6 +4,7 @@
  * right colour, and does not replay on later turns.
  */
 import { bootDom, stubFetch } from './dom.mjs'
+import { buildSpellAction } from './actions.mjs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
@@ -39,7 +40,16 @@ async function reachSpell(want) {
     if (entry?.usable && s.turn === 'w') return { s, entry }
     if (s.status.over) break
     if (s.turn === 'w') {
-      if (!s.moves.length) break
+      if (!s.moves.length) {
+        // Checkmated-by-chess with gems in hand: buy ANY escape and play on,
+        // as a real player would -- the capture-greedy walk lands here sometimes.
+        const escape = Object.entries(s.shop).find(([, e]) => e.usable)
+        if (!escape) break
+        const act = buildSpellAction(escape[0], escape[1], s.gems.w)
+        if (!act) break
+        s = await call('/api/move', { spell: act })
+        continue
+      }
       const caps = s.moves.filter((m) => m.san && m.san.includes('x'))
       const m = caps[0] || s.moves[0]
       s = await call('/api/move', { from: m.from, to: m.to, promotion: 'q' })
@@ -51,15 +61,15 @@ async function reachSpell(want) {
 console.log('SERVER REPORTS THE CAST')
 let swapState = null
 {
-  const { entry } = await reachSpell("SWAP")
-  ok(Boolean(entry), 'reached an affordable Swap')
+  const { entry } = await reachSpell('SIDESTEP')
+  ok(Boolean(entry), 'reached an affordable Sidestep')
   const a = entry.squares[0]
   const b = entry.partners[a][0]
-  swapState = await call('/api/move', { spell: { type: 'SWAP', from: a, to: b } })
+  swapState = await call('/api/move', { spell: { type: 'SIDESTEP', from: a, to: b } })
 
   ok(Boolean(swapState.lastSpell), 'payload carries lastSpell')
-  ok(swapState.lastSpell.type === 'SWAP', 'with the spell type')
-  ok(swapState.lastSpell.squares.length === 2, `Swap reports TWO origin squares (${swapState.lastSpell.squares})`)
+  ok(swapState.lastSpell.type === 'SIDESTEP', 'with the spell type')
+  ok(swapState.lastSpell.squares.length === 2, `Sidestep reports TWO origin squares (${swapState.lastSpell.squares})`)
   ok(swapState.lastSpell.squares.join() === [a, b].join(), 'which are the two swapped squares')
   ok(typeof swapState.lastSpell.ply === 'number', 'stamped with a ply so it animates once')
 }
@@ -78,12 +88,12 @@ console.log('\nAN ORDINARY MOVE CLEARS IT')
 console.log('\nRINGS RENDER ON THE BOARD')
 {
   // Fresh page pointed at a game whose last turn was a Swap.
-  const { entry } = await reachSpell("SWAP")
+  const { entry } = await reachSpell('SIDESTEP')
   if (!entry) { console.log('  (could not reach Swap again)'); }
   else {
     const a = entry.squares[0]
     const b = entry.partners[a][0]
-    const cast = await call('/api/move', { spell: { type: 'SWAP', from: a, to: b } })
+    const cast = await call('/api/move', { spell: { type: 'SIDESTEP', from: a, to: b } })
 
     const { dom } = bootDom(path.join(ROOT, 'public/index.html'), { url: BASE, clientId: CLIENT })
     stubFetch(BASE, CLIENT)
@@ -102,12 +112,12 @@ console.log('\nRINGS RENDER ON THE BOARD')
       x: files.indexOf(sq[0]) + 0.5,
       y: 8 - parseInt(sq[1], 10) + 0.5,
     }))
-    const expected = hexToRgb(cast.meta.types.SWAP.color)
+    const expected = hexToRgb(cast.meta.types.SIDESTEP.color)
     const mine = all.filter((r) =>
       centres.some((c) => Number(r.getAttribute('cx')) === c.x && Number(r.getAttribute('cy')) === c.y),
     )
-    ok(mine.length === 2, `the Swap drew exactly TWO rings, one per square (${mine.length})`)
-    ok(mine.every((r) => r.style.stroke === expected), `both in the Swap colour (${mine[0]?.style.stroke})`)
+    ok(mine.length === 2, `the Sidestep drew exactly TWO rings, one per square (${mine.length})`)
+    ok(mine.every((r) => r.style.stroke === expected), `both in the Sidestep colour (${mine[0]?.style.stroke})`)
     ok(new Set(mine.map((r) => r.style.animationDelay)).size === 2, 'the pair is staggered')
 
     // The target squares themselves flash in the spell colour.

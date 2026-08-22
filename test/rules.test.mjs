@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import {
   createInitialState, boardMap, isAttacked, attackedSquares, teleportOptions, kingDistance,
-  REVIVE_COSTS, PIECE_VALUE, configureCosts, SPELL_ORDER, shopOptions,
+  REVIVE_COSTS, PIECE_VALUE, configureCosts, SPELL_ORDER, shopOptions, sidestepOptions, pokeOptions,
   inCheck, legalMoves, freezeTargets, reviveOptions, swapOptions, nudgeOptions,
   applySpell, award, recordCapture, costOf, checkDisagreement, makeMove,
 } from '../shared/spells.js'
@@ -193,6 +193,49 @@ console.log('\nTELEPORT — king only, two steps, no path needed')
   const st4 = createInitialState(1)
   st4.frozen = [frozenAt('e1', 'w')]
   ok(teleportOptions(c, st4, 0, 'w').squares.length === 0, 'a frozen king cannot teleport')
+}
+
+console.log('\nSIDESTEP — adjacent own-piece swap')
+{
+  // NOTE the pawn-strand rule shapes this spell: a back-rank piece can never
+  // sidestep with a rank-2 pawn (the pawn would land on rank 1), so the early
+  // game is back-rank reorganisation and pawn tricks arrive in the middlegame.
+  const c = load('4k3/8/8/8/8/8/5PPP/4NBK1 w - - 0 1')
+  const st = createInitialState(1)
+  const o = sidestepOptions(c, st, 0, 'w')
+  ok((o.partners['e1'] || []).includes('f1'), 'two adjacent back-rank pieces may sidestep (Ne1<->Bf1)')
+  ok(!(o.partners['f1'] || []).includes('g2'), 'a back-rank piece cannot sidestep with a rank-2 pawn (pawn would strand)')
+  ok(!(o.partners['e1'] || []).includes('g1'), 'the king cannot sidestep')
+
+  // Midgame pawn sidesteps are legal when the pawn stays off the back ranks.
+  const mid = load('4k3/8/8/8/8/5N2/6P1/6K1 w - - 0 1')
+  const om = sidestepOptions(mid, createInitialState(1), 0, 'w')
+  ok((om.partners['f3'] || []).includes('g2'), 'knight<->pawn sidestep works once the pawn lands mid-board')
+
+  // Every sidestep pair must also be a legal full-swap pair (it is a subset).
+  const full = swapOptions(c, st, 0, 'w')
+  ok(o.squares.every((a) => (o.partners[a] || []).every((b) => (full.partners[a] || []).includes(b))),
+     'sidestep is a strict subset of swap')
+}
+
+console.log('\nPOKE — push an enemy piece')
+{
+  const c = load('4k3/8/8/3n4/8/8/8/4K3 w - - 0 1')
+  const st = createInitialState(1)
+  const o = pokeOptions(c, st, 0, 'w')
+  ok(o.sources.includes('d5'), 'an enemy knight can be poked')
+  ok(!o.sources.includes('e8'), 'the enemy king cannot be poked')
+  ok((o.targetsBySource['d5'] || []).includes('c5'), 'onto an adjacent empty square')
+
+  // Poking a piece may not expose the caster's own king.
+  const st2 = createInitialState(1)
+  st2.frozen = [{ square: 'd5', color: 'b', untilPly: 99 }]
+  ok(!pokeOptions(c, st2, 0, 'w').sources.includes('d5'), 'a frozen piece cannot be poked')
+
+  // A poked pawn may not land on a back rank.
+  const c3 = load('4k3/8/8/8/8/8/2p5/4K3 w - - 0 1')
+  const o3 = pokeOptions(c3, createInitialState(1), 0, 'w')
+  ok(!(o3.targetsBySource['c2'] || []).some((sq) => sq[1] === '1'), 'a poked pawn cannot be stranded on rank 1')
 }
 
 console.log('\nGEMS')

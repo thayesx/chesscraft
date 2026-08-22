@@ -7,6 +7,7 @@
  * interface came out the other side.
  */
 import { readFileSync } from 'node:fs'
+import { buildSpellAction } from './actions.mjs'
 import { bootDom, stubFetch } from './dom.mjs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -43,16 +44,16 @@ await wait(400)
 console.log('SPELLS COLUMN')
 {
   const cards = $('shop').querySelectorAll('.shop-card')
-  ok(cards.length === 5, `all five spells render (${cards.length} cards)`)
+  ok(cards.length === 7, `all seven spells render (${cards.length} cards)`)
 
   const names = [...cards].map((c) => c.querySelector('.shop-name')?.textContent)
   ok(
-    JSON.stringify(names) === JSON.stringify(['Nudge', 'Freeze', 'Swap', 'Teleport', 'Revive']),
+    JSON.stringify(names) === JSON.stringify(['Sidestep', 'Poke', 'Nudge', 'Freeze', 'Swap', 'Teleport', 'Revive']),
     `ordered by cost with Revive last: ${names.join(', ')}`,
   )
 
   const costs = [...cards].map((c) => c.querySelector('.shop-cost')?.textContent)
-  ok(JSON.stringify(costs) === JSON.stringify(['3', '4', '6', '7', '—']), `costs are bare numbers (${costs.join(' ')})`)
+  ok(JSON.stringify(costs) === JSON.stringify(['2', '2', '3', '4', '6', '7', '—']), `costs are bare numbers (${costs.join(' ')})`)
   ok(!$('shop').querySelector('.shop-cost em'), 'no "pt" suffix on the cards')
   ok(![...cards].some((c) => c.textContent.includes('💎')), 'no gem emoji on the cards')
   const nameColours = [...cards].map((c) => dom.window.getComputedStyle(c.querySelector('.shop-name')).color)
@@ -132,7 +133,7 @@ console.log('\nINFO MODAL')
   await wait(50)
   ok(!$('info-modal').hidden, 'ⓘ opens it')
   const rules = $('info-body').querySelectorAll('.rule-card')
-  ok(rules.length === 5, `all five spells described inside (${rules.length})`)
+  ok(rules.length === 7, `all seven spells described inside (${rules.length})`)
   const body = $('info-body').textContent.replace(/\s+/g, ' ')
   ok(body.includes('pawn 1, knight/bishop 3, rook 5, queen 9'), 'states the piece values')
   ok(body.includes('Using a spell costs a turn'), 'states the turn cost')
@@ -186,12 +187,8 @@ console.log('\nMOVE LIST COLOURING')
   if (!found) console.log('  (never reached a usable spell this run)')
   else {
     const [type, entry] = found
-    let act
-    if (type === 'FREEZE') act = { type, square: entry.targets[0] }
-    else if (type === 'REVIVE') { const pc = entry.pieces.find((x) => x.cost <= st.gems.w); act = { type, piece: pc.piece, square: pc.squares[0] } }
-    else if (type === 'SWAP') { const a = entry.squares[0]; act = { type, from: a, to: entry.partners[a][0] } }
-    else if (type === 'NUDGE') { const f = entry.sources[0]; act = { type, from: f, to: entry.targetsBySource[f][0] } }
-    else act = { type, to: entry.squares[0] } // TELEPORT
+    
+    const act = buildSpellAction(type, entry, st.gems.w)
     st = await post('/api/move', { spell: act })
 
     ok(st.historySpells.filter(Boolean).length === 1, 'server tags exactly one spell turn')

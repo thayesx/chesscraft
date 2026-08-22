@@ -189,7 +189,7 @@ function syncTargeting() {
     if (step === 0) return board.clearTargetMode() // the piece is chosen in the panel
     const opt = entry.pieces.find((x) => x.piece === armed.piece)
     board.setTargetMode(opt ? opt.squares : [], (square) => commit({ type, piece: armed.piece, square }))
-  } else if (type === 'SWAP') {
+  } else if (type === 'SWAP' || type === 'SIDESTEP') {
     if (step === 0) board.setTargetMode(entry.squares, (from) => advance({ step: 1, from }))
     else {
       board.setTargetMode(entry.partners[armed.from] || [], (to) => commit({ type, from: armed.from, to }), {
@@ -392,7 +392,9 @@ function promptFor(type, step) {
     return step === 0 ? 'Choose which captured piece to bring back.' : 'Click a highlighted starting square to place it.'
   }
   if (type === 'SWAP') return step === 0 ? 'Click one of your pieces.' : 'Click the piece to swap it with.'
+  if (type === 'SIDESTEP') return step === 0 ? 'Click one of your pieces.' : 'Click the adjacent piece to swap it with.'
   if (type === 'TELEPORT') return 'Click any empty square to move your king there.'
+  if (type === 'POKE') return step === 0 ? "Click one of your opponent's pieces." : 'Click an adjacent empty square.'
   return step === 0 ? 'Click one of your pieces.' : 'Click an adjacent empty square.'
 }
 
