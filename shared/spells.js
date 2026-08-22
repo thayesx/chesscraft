@@ -19,7 +19,7 @@ export const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
  * Bringing a piece back costs a gem more than the piece is worth, so a revive is
  * never a straight refund of the capture that paid for it.
  */
-export let REVIVE_SURCHARGE = 1
+export let REVIVE_SURCHARGE = 2
 
 /**
  * Override spell prices at runtime.
@@ -30,8 +30,8 @@ export let REVIVE_SURCHARGE = 1
  * shop, AI, serializer -- sees the new prices with no special cases.
  * Call with no arguments to restore the defaults.
  */
-const DEFAULT_COSTS = { FREEZE: 4, SWAP: 6, NUDGE: 2, TELEPORT: 7 }
-const DEFAULT_SURCHARGE = 1
+const DEFAULT_COSTS = { FREEZE: 4, SWAP: 6, NUDGE: 3, TELEPORT: 7 }
+const DEFAULT_SURCHARGE = 2
 
 export function configureCosts({ costs = {}, reviveSurcharge } = {}) {
   for (const key of Object.keys(DEFAULT_COSTS)) {
@@ -78,7 +78,7 @@ export const SPELL_TYPES = {
     cost: null, // priced at the value of the piece being brought back
     color: '#7bd88f',
     icon: '✦',
-    blurb: 'Return a captured piece to one of its own starting squares, if empty. Costs its value plus 1.',
+    blurb: 'Return a captured piece to one of its own starting squares, if empty. Costs its value plus 2.',
   },
   SWAP: {
     id: 'SWAP',
@@ -91,7 +91,7 @@ export const SPELL_TYPES = {
   NUDGE: {
     id: 'NUDGE',
     name: 'Nudge',
-    cost: 2,
+    cost: 3,
     color: '#f2c14e',
     icon: '↗',
     blurb: 'Move one of your own pieces one square in any direction, onto an empty square. Not your king.',

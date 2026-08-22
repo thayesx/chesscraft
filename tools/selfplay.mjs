@@ -36,6 +36,12 @@ export function policies() {
   for (const [name, spells] of Object.entries(KITS)) {
     out[name] = { label: spells.map((x) => x.toLowerCase()).join('+'), cfg: { allowSpells: spells } }
   }
+  // Hoarders: bank every gem and spend only to dodge death. A 400cp threshold
+  // means a spell must beat the best move by four pawns -- mate-adjacent
+  // territory -- and the forced path (zero legal moves) stays active. This is
+  // the "extra lives" strategy: does stockpiling defensive escapes beat playing?
+  out.hoard = { label: 'hoard: emergency freeze/teleport only', cfg: { allowSpells: ['FREEZE', 'TELEPORT'], useThreshold: 400 } }
+  out['hoard-any'] = { label: 'hoard: any spell, emergencies only', cfg: { useThreshold: 400 } }
   return out
 }
 

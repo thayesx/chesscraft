@@ -38,11 +38,14 @@ const cell = {}
 
 /** All games of one pairing, openings mirrored across colours. */
 async function pairing(a, b) {
+  const plies = { total: 0, n: 0 }
   const tasks = Array.from({ length: CAP }, (_, i) => async () => {
     const aWhite = i % 2 === 0
     const opening = OPENINGS[(i >> 1) % OPENINGS.length]
     const r = await playGame(pool, aWhite ? P[a] : P[b], aWhite ? P[b] : P[a], { depth: DEPTH, opening })
     const aColor = aWhite ? 'w' : 'b'
+    plies.total += r.plies
+    plies.n += 1
     return r.winner === aColor ? 1 : r.winner ? 0 : 0.5
   })
   const results = []
@@ -55,8 +58,10 @@ async function pairing(a, b) {
       }
     }),
   )
+  pairingPlies[`${a}|${b}`] = plies.total / plies.n
   return results.reduce((s, x) => s + x, 0)
 }
+const pairingPlies = {}
 
 for (let i = 0; i < NAMES.length; i++) {
   for (let j = i + 1; j < NAMES.length; j++) {
@@ -113,6 +118,18 @@ for (const a of NAMES) {
 }
 
 // Worst pairwise result per policy: a dominant strategy has no bad matchup.
+console.log('\nAVERAGE GAME LENGTH (plies; a dragging strategy shows up here)\n')
+{
+  const all = Object.values(pairingPlies)
+  const overall = all.reduce((x, y) => x + y, 0) / all.length
+  console.log(`   all pairings: ${overall.toFixed(0)}`)
+  for (const n of NAMES) {
+    const mine = Object.entries(pairingPlies).filter(([k]) => k.split('|').includes(n)).map(([, v]) => v)
+    const avg = mine.reduce((x, y) => x + y, 0) / mine.length
+    console.log(`   ${n.padEnd(15)} ${avg.toFixed(0)}`)
+  }
+}
+
 console.log('\nWORST MATCHUP (dominance means even the worst is above 50%)\n')
 for (const { n } of ranked) {
   let worst = null

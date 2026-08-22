@@ -50,13 +50,18 @@ ok(Boolean(capEvent), `capture logged with its payout (+${capEvent?.gems}pt)`)
 console.log('\nBUYING')
 // Hand white enough gems by playing on until something is affordable.
 guard = 0
-while (guard++ < 40 && !Object.values(s.shop).some((e) => e.usable)) {
+// The cheapest spell is 3 gems since the Phase 2 re-pricing, so the fixture
+// needs a longer runway to afford anything.
+// Usability must hold ON white's turn: the shop can read usable during the
+// engine's turn and then be revoked by its reply (a check narrows every spell's
+// legal targets) -- which made this fixture flaky once the re-pricing stretched
+// the game past that window.
+while (guard++ < 120 && !(s.turn === 'w' && Object.values(s.shop).some((e) => e.usable))) {
   const next = await step(s)
   if (!next) break
   s = next
 }
 
-if (s.turn !== 'w') s = await post('/api/ai', {})
 // `usable`, not `affordable`: having the gems does not mean a legal target exists.
 const affordable = Object.entries(s.shop).filter(([, e]) => e.usable)
 ok(affordable.length > 0, 'reached a usable spell (this section must not be skipped)')

@@ -70,3 +70,20 @@ node tools/preference.mjs [n] [depth]      # top choice with gems no object
 Engine self-play bounds, but does not equal, human balance: Chad discovers
 spell uses through shallow search and pruning heuristics. Share-link notation
 records real human games; the same audits can eventually run on those.
+
+## Pricing decisions (2026-08-22)
+
+Applied from the Phase 2 sweep: **Nudge 2 -> 3** (its tournament edge, 57% vs
+pure chess, was its price -- at 3 it plays 50%), **Revive surcharge +1 -> +2**
+(no effect on win rates or its default status; slows overall spell spam from
+8.1 to 6.7 buys/side). **Teleport stays 7**, a design decision rather than a
+sweep verdict: teleport reliably cancels a checkmate, so a mate threat is a
+gem-drain weapon -- the threatened side pays 7 (or 4, when freezing the checker
+suffices) per escape. Pricing it down would weaken the drain and risk long
+stalling cycles of escape-and-re-mate. **Swap stays 6, Freeze stays 4** --
+neither produced a finding.
+
+Open Phase 3 question: Revive's usage dominance (77% of purchases, top choice
+in every stratum) is a monopoly, not a mispricing -- demand barely responds to
+price because it is the only material spell. Competition or a per-game cap are
+the levers, not gems.

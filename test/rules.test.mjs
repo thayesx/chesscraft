@@ -113,7 +113,7 @@ console.log('\nREVIVE — starting squares only')
   const opts = reviveOptions(c, st, 0, 'b')
   const knight = opts.find((o) => o.piece === 'n')
   ok(Boolean(knight), 'captured knight is revivable')
-  ok(knight.cost === 4, 'reviving a knight costs its value plus 1 (4 gems)')
+  ok(knight.cost === 5, 'reviving a knight costs its value plus 2 (5 gems)')
   ok(knight.squares.includes('g8') && !knight.squares.includes('b8'), 'only the EMPTY starting square g8 is offered (b8 occupied)')
   ok(!knight.squares.includes('e5'), 'a non-starting square is not offered')
 }
@@ -202,12 +202,12 @@ console.log('\nGEMS')
   award(st, 'w', 'p')
   ok(st.gems.w === 10, 'queen + pawn = 10 gems')
   ok(costOf('FREEZE') === 4 && costOf('SWAP') === 6 && costOf('TELEPORT') === 7, 'fixed costs')
-  ok(costOf('REVIVE', { piece: 'r' }) === 6, 'revive priced at the piece value plus 1')
-  ok(costOf('REVIVE', { piece: 'p' }) === 2, 'a pawn costs 2, not 1')
-  ok(costOf('REVIVE', { piece: 'q' }) === 10, 'a queen costs 10, not 9')
+  ok(costOf('REVIVE', { piece: 'r' }) === 7, 'revive priced at the piece value plus 2')
+  ok(costOf('REVIVE', { piece: 'p' }) === 3, 'a pawn costs 3, not 1')
+  ok(costOf('REVIVE', { piece: 'q' }) === 11, 'a queen costs 11, not 9')
   ok(
-    ['p', 'n', 'b', 'r', 'q'].every((t) => REVIVE_COSTS[t] === PIECE_VALUE[t] + 1),
-    'the served price table matches value + 1 for every piece',
+    ['p', 'n', 'b', 'r', 'q'].every((t) => REVIVE_COSTS[t] === PIECE_VALUE[t] + 2),
+    'the served price table matches value + 2 for every piece',
   )
 
   const c = load('4k3/8/8/8/8/8/8/4K3 w - - 0 1')
@@ -255,10 +255,10 @@ console.log('\nMAKING MOVES CHESS.JS WOULD REFUSE')
 
 console.log('\nRUNTIME COST OVERRIDES (balance harness)')
 {
-  configureCosts({ costs: { TELEPORT: 3, FREEZE: 6 }, reviveSurcharge: 2 })
+  configureCosts({ costs: { TELEPORT: 3, FREEZE: 6 }, reviveSurcharge: 4 })
   ok(costOf('TELEPORT') === 3 && costOf('FREEZE') === 6, 'fixed costs re-price')
-  ok(costOf('REVIVE', { piece: 'p' }) === 3, 'revive surcharge re-prices (pawn 1+2)')
-  ok(REVIVE_COSTS.q === 11, 'the served price table follows')
+  ok(costOf('REVIVE', { piece: 'p' }) === 5, 'revive surcharge re-prices (pawn 1+4)')
+  ok(REVIVE_COSTS.q === 13, 'the served price table follows')
   ok(SPELL_ORDER.indexOf('TELEPORT') < SPELL_ORDER.indexOf('FREEZE'), 'display order re-sorts by the new prices')
 
   // Affordability must follow the override, not the default.
@@ -268,7 +268,7 @@ console.log('\nRUNTIME COST OVERRIDES (balance harness)')
   ok(shopOptions(c, st, 0, 'w').TELEPORT.affordable, 'a re-priced spell becomes affordable at its new cost')
 
   configureCosts()
-  ok(costOf('TELEPORT') === 7 && costOf('FREEZE') === 4 && REVIVE_COSTS.p === 2, 'no-arg call restores every default')
+  ok(costOf('TELEPORT') === 7 && costOf('FREEZE') === 4 && REVIVE_COSTS.p === 3, 'no-arg call restores every default')
   ok(SPELL_ORDER[SPELL_ORDER.length - 1] === 'REVIVE', 'and the default order')
 }
 
