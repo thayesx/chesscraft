@@ -15,10 +15,11 @@ import './harness.mjs'
 import os from 'node:os'
 import { Chess } from 'chess.js'
 import { EnginePool } from '../server/engine.js'
-import { createInitialState, legalMoves, inCheck, SPELL_TYPES, SPELL_ORDER } from '../shared/spells.js'
+import { createInitialState, legalMoves, inCheck, SPELL_TYPES, SPELL_ORDER, costOf } from '../shared/spells.js'
 import { rankSpells } from './measure.mjs'
 
 const DEPTH = Number(process.argv[2] || 6)
+const GEM_CP = 25 // centipawns a gem is worth, for net-of-cost ranking
 const load = (fen) => {
   const c = new Chess()
   c.load(fen, { skipValidation: true })
@@ -61,6 +62,32 @@ const BATTERY = [
     premise: (c, st) => legalMoves(c, st, 10).every((m) => m.piece === 'k') || 'the pawns must be immobile',
   },
   {
+    name: 'knight entombed in the corner — sidestep it out',
+    // Nh1 has no moves (f2/g3 own pawns) and no empty neighbour (g1 rook, g2/h2
+    // pawns), so Nudge cannot touch it. Sidestepping with Rg1 frees the knight
+    // for 2 gems; Swap does the same for 6. The earlier version of this niche
+    // was pre-won (a forced mate in the baseline), which read as -99000 for
+    // every spell -- the battery cannot credit a spell in a position that is
+    // already won without one.
+    fen: '2r3k1/5ppp/2n5/8/8/6P1/5PPP/2K3RN w - - 0 1',
+    intended: 'SIDESTEP',
+    acceptable: ['SWAP'], // identical effect at three times the price
+    premise: (c, st) => {
+      const stuck = !legalMoves(c, st, 10).some((m) => m.from === 'h1')
+      return stuck || 'the knight must be immobile'
+    },
+  },
+  {
+    name: 'promotion square blocked by a knight — poke it aside',
+    // The e7 pawn cannot promote while Ne8 sits there and nothing can capture
+    // it. Black pawns on d7/f7 stop the pawn nudging sideways, and a pawn can
+    // never be nudged onto rank 8 -- so shoving the knight is the only tool.
+    fen: '4n3/k2pPp2/8/8/8/8/8/7K w - - 0 1',
+    intended: 'POKE',
+    minDepth: 8,
+    premise: (c, st) => legalMoves(c, st, 10).every((m) => m.piece === 'k') || 'the pawn must be stuck',
+  },
+  {
     name: 'idle rook, deep bishop — swap mates on the back rank',
     fen: 'r5k1/5ppp/8/1N6/8/8/5PPP/2b3K1 b - - 0 1',
     intended: 'SWAP', // Ra8 <-> Bc1 is Rc1#
@@ -93,9 +120,13 @@ for (const entry of BATTERY) {
   // The default pruning heuristic once dropped the only candidate that mattered
   // (a5->b6 in the locked-pawns niche scored below aimless king steps).
   const { best } = await rankSpells(pool, entry.fen, state, 10, { depth: Math.max(DEPTH, entry.minDepth || 0), caps: 99 })
-  const ranked = Object.entries(best).sort((a, b) => b[1].gain - a[1].gain)
+  // Net of gems at a rough market rate (Phase 1 measured ~20-28 cp/gem), so a
+  // cheap spell with the same effect as a dear one wins the comparison -- which
+  // is what a player actually decides.
+  const net = ([, r]) => r.gain - costOf(r.action.type, r.action) * GEM_CP
+  const ranked = Object.entries(best).sort((a, b) => net(b) - net(a))
   const top = ranked[0]?.[0]
-  const topGain = ranked[0]?.[1].gain ?? -Infinity
+  const topGain = ranked[0] ? net(ranked[0]) : -Infinity
   // A spell only owns a niche by BEATING the best free move by a margin -- a
   // tie at 0cp means "identical to just moving", which with gems spent is
   // strictly worse. (A king-nudge, for instance, always ties the free king
@@ -117,7 +148,7 @@ for (const entry of BATTERY) {
   console.log(`   ${moot ? '·' : ok ? '✓' : acceptable ? '~' : '✗'} ${entry.name}`)
   console.log(`        intended ${entry.intended} -> ${verdictTxt}`)
   console.log(
-    `        ${ranked.map(([t, r]) => `${SPELL_TYPES[t].icon}${t.slice(0, 3)} ${r.gain > 9000 ? 'mate' : Math.round(r.gain) + 'cp'}`).join('   ')}`,
+    `        ${ranked.map(([t, r]) => `${SPELL_TYPES[t].icon}${t.slice(0, 3)} ${r.gain > 9000 ? 'mate' : Math.round(r.gain) + 'cp'} (net ${r.gain > 9000 ? 'mate' : Math.round(net([t, r]))})`).join('   ')}`,
   )
 }
 

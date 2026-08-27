@@ -42,7 +42,7 @@ async function pairing(a, b) {
   const tasks = Array.from({ length: CAP }, (_, i) => async () => {
     const aWhite = i % 2 === 0
     const opening = OPENINGS[(i >> 1) % OPENINGS.length]
-    const r = await playGame(pool, aWhite ? P[a] : P[b], aWhite ? P[b] : P[a], { depth: DEPTH, opening })
+    const r = await playGame(pool, aWhite ? P[a] : P[b], aWhite ? P[b] : P[a], { depth: DEPTH, opening, label: `${a} vs ${b} #${i}` })
     const aColor = aWhite ? 'w' : 'b'
     plies.total += r.plies
     plies.n += 1

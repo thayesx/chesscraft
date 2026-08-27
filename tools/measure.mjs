@@ -11,6 +11,7 @@ import { enumerateBuys, scoreBuy, AI_CONFIG } from '../server/ai.js'
 import { legalMovesUci, inCheck } from '../shared/spells.js'
 import { MATE_SCORE } from '../server/engine.js'
 import { profileFor } from '../shared/difficulty.js'
+import { heartbeat } from './selfplay.mjs'
 
 /** Full-strength engine settings at a chosen depth: measurement, not play. */
 export function measureProfile(depth) {
@@ -60,5 +61,6 @@ export async function rankSpells(pool, fen, state, ply, { depth = 6, caps = 3 } 
     const gain = cp - baseCp
     if (!(action.type in best) || gain > best[action.type].gain) best[action.type] = { action, gain }
   }
+  heartbeat(`rankSpells ${fen}`)
   return { baseCp, best, color }
 }

@@ -10,6 +10,18 @@ import { chooseTurn, AI_CONFIG } from '../server/ai.js'
 import { createGame, statusOf, spendSpell, playMove, skipTurn } from '../shared/game.js'
 import { legalMoves, SPELL_ORDER, costOf } from '../shared/spells.js'
 import { profileFor } from '../shared/difficulty.js'
+import { writeFileSync } from 'node:fs'
+
+/** Last completed unit of work, for an external watchdog. */
+export function heartbeat(text) {
+  const f = process.env.HEARTBEAT_FILE
+  if (!f) return
+  try {
+    writeFileSync(f, `${Date.now()} ${text}\n`)
+  } catch {
+    /* best effort */
+  }
+}
 
 /**
  * Policy archetypes.
@@ -86,7 +98,7 @@ export function makeOpenings(count, plies = 8, seed = 20250820) {
 }
 
 /** Play one game. Returns the result plus what each side actually spent. */
-export async function playGame(pool, whitePolicy, blackPolicy, { elo = 1320, depth = null, maxPlies = 160, opening = [] } = {}) {
+export async function playGame(pool, whitePolicy, blackPolicy, { elo = 1320, depth = null, maxPlies = 160, opening = [], label = '' } = {}) {
   const profile = profileFor(elo)
   if (depth) {
     profile.depth = depth
@@ -160,6 +172,7 @@ export async function playGame(pool, whitePolicy, blackPolicy, { elo = 1320, dep
     }
   }
 
+  heartbeat(`game done ${label} plies=${g.ply} winner=${winner || 'draw'}`)
   return {
     winner, // null = genuine draw
     adjudicated,
