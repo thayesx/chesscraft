@@ -1,9 +1,0 @@
-node_modules
-npm-debug.log
-.git
-.gitignore
-test
-eslint.config.mjs
-Dockerfile
-.dockerignore
-*.md

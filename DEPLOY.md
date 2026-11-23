@@ -11,20 +11,18 @@ railway up
 
 Then **Settings → Networking → Generate Domain**.
 
-Railway picks up `Dockerfile` automatically (see `railway.json`). No environment
-variables are required — `PORT` is injected and honoured.
+No environment variables are required — `PORT` is injected and honoured.
 
-## Why a Dockerfile rather than Nixpacks
+## The engine
 
-The app shells out to a real Stockfish binary, which no Node base image ships.
-Debian packages one, so the image installs it via `apt` and points
-`STOCKFISH_PATH` at `/usr/games/stockfish` — apt's location is not on `PATH` for
-non-login shells.
+Stockfish comes from the `stockfish` npm package (a WebAssembly build of
+Stockfish 16), so `npm install` is the whole setup and no system package is
+needed. To use a native binary instead, set `STOCKFISH_PATH` to it. The engine
+reads its `UCI_Elo` range from its own `uci` output and clamps to it, and
+`GET /healthz` reports which build is running.
 
-Note Debian ships **Stockfish 15.1**, whose `UCI_Elo` floor is **1350**, while a
-current local install is 18 with a floor of 1320. The engine reads the range from
-its own `uci` output and clamps to it, so the Casual preset lands on 1350 in
-production and 1320 locally. `GET /healthz` reports which build is running.
+This has not been deployed since the engine moved to npm: `railway.json` only
+sets the health check now, and the build is left to Railway's defaults.
 
 ## Tuning
 
@@ -36,9 +34,9 @@ production and 1320 locally. `GET /healthz` reports which build is running.
 | `ENGINE_HASH_MB` | 64 | hash per engine — the memory driver |
 | `GAME_IDLE_MS` | 2700000 | 45 min before an idle game is dropped |
 | `MAX_GAMES` | 500 | hard cap on concurrent games |
-| `STOCKFISH_PATH` | `stockfish` | set to `/usr/games/stockfish` in the image |
+| `STOCKFISH_PATH` | unset | path to a native Stockfish; unset uses the npm build |
 
-Measured at rest in the container: ~430MB with a pool of 3. Drop `ENGINE_POOL=2`
+Measured at rest with the old native engine: ~430MB with a pool of 3; not re-measured for the npm build. Drop `ENGINE_POOL=2`
 on a small instance.
 
 ## Scaling notes

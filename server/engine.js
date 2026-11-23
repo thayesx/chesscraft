@@ -11,8 +11,20 @@
 
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
+import { createRequire } from 'node:module'
 
-const DEFAULT_BIN = process.env.STOCKFISH_PATH || 'stockfish'
+/**
+ * The engine ships as an npm dependency (a WebAssembly build of Stockfish 16), so
+ * a plain `npm install` is all any machine needs. Set STOCKFISH_PATH to use a
+ * native binary instead -- faster, and what the long self-play runs in tools/ want.
+ */
+const BUNDLED_ENGINE = createRequire(import.meta.url).resolve('stockfish/src/stockfish-nnue-16.js')
+const DEFAULT_BIN = process.env.STOCKFISH_PATH || BUNDLED_ENGINE
+
+/** A script engine is run by this Node; anything else is executed directly. */
+function engineCommand(bin) {
+  return /\.[cm]?js$/.test(bin) ? [process.execPath, [bin]] : [bin, []]
+}
 
 export class Engine extends EventEmitter {
   constructor({ bin = DEFAULT_BIN, threads = 2, hashMb = 128, searchTimeoutMs = 60000, startTimeoutMs = 10000 } = {}) {
@@ -42,7 +54,8 @@ export class Engine extends EventEmitter {
         if (!handshakeDone) reject(new Error(`Stockfish did not complete its UCI handshake in ${this.startTimeoutMs}ms`))
       }, this.startTimeoutMs)
       try {
-        this.proc = spawn(this.bin, [], { stdio: ['pipe', 'pipe', 'pipe'] })
+        const [command, args] = engineCommand(this.bin)
+        this.proc = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] })
       } catch (err) {
         reject(new Error(`Could not spawn Stockfish at "${this.bin}": ${err.message}`))
         return
