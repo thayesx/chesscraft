@@ -90,6 +90,11 @@ export class Engine extends EventEmitter {
         this.emit('exit', code)
         die(`exited (code ${code})`)
       })
+      // Writing to an engine that has already gone raises EPIPE on its stdin as
+      // an 'error' event, and an unhandled one takes the whole process down. The
+      // exit handler above is what reports the death; the pipe error only needs
+      // to not be fatal.
+      this.proc.stdin.on('error', () => {})
 
       const onLine = (line) => {
         // Option ranges vary by build: Stockfish 15.1 caps UCI_Elo at 1350..2850,

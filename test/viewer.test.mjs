@@ -1,4 +1,4 @@
-/** The /game/<notation> viewer, driven in a real DOM. */
+/** The /analysis/<notation> viewer, driven in a real DOM. */
 import { register } from 'node:module'
 import { buildSpellAction } from './actions.mjs'
 import { bootDom } from './dom.mjs'
@@ -44,7 +44,7 @@ for (let i = 0; i < 40 && !live.status.over; i++) {
 }
 const NOTATION = live.notation.join(',')
 
-const { dom, errors } = bootDom(path.join(ROOT, 'public/replay.html'), { url: `${BASE}/game/${NOTATION}` })
+const { dom, errors } = bootDom(path.join(ROOT, 'public/replay.html'), { url: `${BASE}/analysis/${NOTATION}` })
 
 await import(`../public/js/replay.js?v=${Date.now()}`)
 await new Promise((r) => setTimeout(r, 300))
@@ -111,7 +111,7 @@ console.log('\nJUMPING AND FLIPPING')
 
 console.log('\nA BROKEN LINK DEGRADES GRACEFULLY')
 {
-  const { dom: bad } = bootDom(path.join(ROOT, 'public/replay.html'), { url: `${BASE}/game/e4,e5,Qxf7` })
+  const { dom: bad } = bootDom(path.join(ROOT, 'public/replay.html'), { url: `${BASE}/analysis/e4,e5,Qxf7` })
   await import(`../public/js/replay.js?v=${Date.now()}b`)
   await new Promise((r) => setTimeout(r, 200))
   const bdoc = bad.window.document

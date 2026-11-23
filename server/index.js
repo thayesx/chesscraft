@@ -276,9 +276,9 @@ app.post('/api/ai', async (req, res) => {
 
 app.use('/vendor/chess.js', express.static(path.join(ROOT, 'node_modules/chess.js/dist/esm/chess.js')))
 app.use('/shared', express.static(path.join(ROOT, 'shared')))
-// Share links: /game/<notation> renders the replay viewer, which reconstructs
+// Share links: /analysis/<notation> renders the replay viewer, which reconstructs
 // the position client-side from the notation alone.
-app.get(/^\/game(\/.*)?$/, (req, res) => {
+app.get(/^\/analysis(\/.*)?$/, (req, res) => {
   res.sendFile(path.join(ROOT, 'public/replay.html'))
 })
 

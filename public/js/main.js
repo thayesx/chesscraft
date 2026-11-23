@@ -606,7 +606,7 @@ async function startGame() {
  */
 async function shareGame() {
   if (!state || !state.notation?.length) return toast('Play a move first')
-  const url = `${location.origin}/game/${state.notation.join(',')}` +
+  const url = `${location.origin}/analysis/${state.notation.join(',')}` +
     (state.humanColor === 'b' ? '?side=b' : '')
   try {
     await navigator.clipboard.writeText(url)

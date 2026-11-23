@@ -2,7 +2,7 @@
  * Shared-game viewer.
  *
  * Reconstructs the whole game in the browser from the notation in the URL --
- * `/game/d4,Nf6,Frc1,...` -- using the same turn mechanics the live server runs
+ * `/analysis/d4,Nf6,Frc1,...` -- using the same turn mechanics the live server runs
  * (shared/game.js), so a replayed position cannot drift from the real one.
  * Nothing is fetched: the link IS the game.
  */
@@ -23,8 +23,8 @@ const els = {
   start: $('rp-start'), prev: $('rp-prev'), next: $('rp-next'), end: $('rp-end'), flip: $('rp-flip'),
 }
 
-// /game/<notation>  (?side=b orients the board for black)
-const raw = decodeURIComponent(location.pathname.replace(/^\/game\/?/, ''))
+// /analysis/<notation>  (?side=b orients the board for black)
+const raw = decodeURIComponent(location.pathname.replace(/^\/analysis\/?/, ''))
 const side = new URLSearchParams(location.search).get('side') === 'b' ? 'b' : 'w'
 const tokens = decodeGame(raw)
 
