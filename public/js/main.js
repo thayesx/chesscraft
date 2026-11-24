@@ -8,7 +8,7 @@ const els = {
   topGems: $('top-gems'), bottomGems: $('bottom-gems'),
   playerTop: $('player-top'), playerBottom: $('player-bottom'), topRating: $('top-rating'),
   topThinking: $('top-thinking'),
-  newGame: $('new-game'), shareGame: $('share-game'), sideSelect: $('side-select'), difficulty: $('difficulty-select'),
+  newGame: $('new-game'), shareGame: $('share-game'), forfeitGame: $('forfeit-game'), sideSelect: $('side-select'), difficulty: $('difficulty-select'),
   shop: $('shop'), engineTiming: $('engine-timing'), engineConsidered: $('engine-considered'),
   engineAlts: $('engine-alts'), enginePv: $('engine-pv'),
   infoModal: $('info-modal'), infoBody: $('info-body'), infoOpen: $('info-open'), infoClose: $('info-close'),
@@ -118,6 +118,12 @@ async function runAi() {
     showThinking()
     let ok = false
     for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      // A forfeit can land while this turn is being requested or retried.
+      if (state.status.over) {
+        aiThinking = false
+        renderPanels()
+        return
+      }
       try {
         setState(await api('/api/ai', {}), true)
         ok = true
@@ -255,6 +261,7 @@ function renderPanels() {
   renderEngineTag()
 
   els.shareGame.disabled = !state.notation?.length
+  els.forfeitGame.disabled = state.status.over
   fillDifficulty()
   renderShop()
   renderMoveList()
@@ -617,7 +624,19 @@ async function shareGame() {
   }
 }
 
+/** Give the game up. The server ends it there and records the result. */
+async function forfeitGame() {
+  if (!state || state.status.over) return
+  disarm()
+  try {
+    setState(await api('/api/forfeit', {}), false)
+  } catch (err) {
+    toast(err.message)
+  }
+}
+
 els.shareGame.onclick = shareGame
+els.forfeitGame.onclick = forfeitGame
 els.newGame.onclick = startGame
 els.difficulty.onchange = startGame
 els.sideSelect.onchange = startGame

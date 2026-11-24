@@ -234,6 +234,31 @@ console.log('\nMOVE LIST COLOURING')
   }
 }
 
+console.log('\nFORFEIT BUTTON')
+{
+  // A fresh page on a fresh game, so the button's state is this block's alone.
+  await fetch('/api/new', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ seed: 9, humanColor: 'w', difficulty: 'casual' }),
+  })
+  const { dom: dom3 } = bootDom(path.join(ROOT, 'public/index.html'), { url: BASE, clientId: TEST_CLIENT })
+  await import(`../public/js/main.js?forfeit=${Date.now()}`)
+  await wait(500)
+  const doc = dom3.window.document
+  const button = doc.getElementById('forfeit-game')
+  ok(Boolean(button) && !button.disabled, 'a live game offers Forfeit')
+
+  button.click()
+  await wait(500)
+  const status = doc.getElementById('status-line')
+  ok(status.textContent === 'White forfeits - Black wins', `the status line reports it ("${status.textContent}")`)
+  ok(status.classList.contains('over'), 'and is styled as game over')
+  ok(button.disabled, 'Forfeit is disabled once the game has ended')
+  const cells = [...doc.querySelectorAll('#move-list .san')].map((c) => c.textContent).filter(Boolean)
+  ok(cells.at(-1) === '0-1', `the move list closes with the result (${cells.at(-1)})`)
+}
+
 console.log('\nUNCAUGHT ERRORS')
 ok(errors.length === 0, errors.length ? `page threw: ${errors.join('; ')}` : 'none')
 

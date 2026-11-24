@@ -13,6 +13,7 @@ import {
   spendSpell,
   playMove,
   skipTurn,
+  forfeit,
 } from '../shared/game.js'
 import {
   legalMoves,
@@ -177,6 +178,7 @@ app.get('/api/state', (req, res) => {
 app.post('/api/move', (req, res) => {
   const g = gameFor(req, res)
   const { from, to, promotion, spell } = req.body || {}
+  if (statusOf(g).over) return res.status(400).json({ error: 'Game is over' })
   if (g.chess.turn() !== g.humanColor) return res.status(400).json({ error: 'Not your turn' })
 
   if (spell) {
@@ -193,6 +195,17 @@ app.post('/api/move', (req, res) => {
   res.json(serialize(g))
 })
 
+/**
+ * Give up. Allowed at any point in a live game, on either side's turn -- including
+ * while the engine is still thinking about its reply.
+ */
+app.post('/api/forfeit', (req, res) => {
+  const g = gameFor(req, res)
+  const r = forfeit(g, g.humanColor)
+  if (!r.ok) return res.status(400).json({ error: r.error })
+  res.json(serialize(g))
+})
+
 /** Skip a turn -- only when you have neither a legal move nor anything to buy. */
 app.post('/api/pass', (req, res) => {
   const g = gameFor(req, res)
@@ -206,6 +219,7 @@ app.post('/api/pass', (req, res) => {
 
 app.post('/api/ai', async (req, res) => {
   const g = gameFor(req, res)
+  if (statusOf(g).over) return res.status(400).json({ error: 'Game is over' })
   if (g.chess.turn() !== g.aiColor) return res.status(400).json({ error: 'Not the AI turn' })
 
   // Overlapping requests are normal -- a reload mid-turn, a New Game click while
@@ -240,6 +254,9 @@ app.post('/api/ai', async (req, res) => {
       color: g.aiColor,
       cfg,
     })
+
+    // The human may have forfeited while the engine was thinking; its reply is moot.
+    if (statusOf(g).over) return res.json(serialize(g))
 
     if (decision.spell) {
       const r = spendSpell(g, g.aiColor, decision.spell)

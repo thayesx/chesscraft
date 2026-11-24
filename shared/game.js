@@ -30,6 +30,8 @@ import {
   isSpellToken,
   parseSpellToken,
   parseLongMove,
+  resultToken,
+  parseResultToken,
 } from './notation.js'
 
 export function createGame({ seed = 1, humanColor = 'w', difficulty: level } = {}) {
@@ -52,7 +54,15 @@ export function createGame({ seed = 1, humanColor = 'w', difficulty: level } = {
   }
 }
 
+const COLOR_NAME = { w: 'White', b: 'Black' }
+const GAME_OVER = { ok: false, error: 'Game is over' }
+
 export function statusOf(g) {
+  // A forfeit ends the game whatever the position says.
+  if (g.forfeit) {
+    const winner = g.forfeit === 'w' ? 'b' : 'w'
+    return { over: true, text: `${COLOR_NAME[g.forfeit]} forfeits - ${COLOR_NAME[winner]} wins`, forfeit: g.forfeit, winner }
+  }
   const key = `${g.ply}|${g.chess.fen()}`
   if (g._statusKey === key) return g._status
   const result = computeStatus(g)
@@ -140,6 +150,7 @@ export function spellHighlight(action) {
 
 /** Shared path for spending a spell, used by both the human and the AI. */
 export function spendSpell(g, color, action) {
+  if (g.forfeit) return GAME_OVER
   const result = applySpell(g.chess, g.state, color, action, g.ply)
   if (!result.ok) return result
   g.chess = result.chess
@@ -175,6 +186,7 @@ export function fixNotation(g) {
  * Returns { ok, error }.
  */
 export function playMove(g, { from, to, promotion }) {
+  if (g.forfeit) return GAME_OVER
   const played = makeMove(g.chess, g.state, g.ply, { from, to, promotion })
   if (!played.ok) return played
   g.chess = played.chess
@@ -194,6 +206,20 @@ export function skipTurn(g, color) {
 }
 
 /**
+ * Give the game up: `color` loses and the other side wins, wherever the position
+ * stands. Recorded as the closing result token, so a replay ends the same way.
+ * Returns { ok, error }.
+ */
+export function forfeit(g, color) {
+  if (statusOf(g).over) return GAME_OVER
+  g.forfeit = color
+  g.lastSpell = null
+  const token = resultToken(color === 'w' ? 'b' : 'w')
+  pushHistory(g, token, null, token)
+  return { ok: true }
+}
+
+/**
  * Rebuild a game from share notation, capturing a snapshot after every turn.
  *
  * Replay runs the same `playMove` / `spendSpell` path a live game does, so gems,
@@ -210,7 +236,13 @@ export function replayGame(tokens, { humanColor = 'w' } = {}) {
     const color = g.chess.turn()
     let result
 
-    if (token === PASS_TOKEN) {
+    const winner = parseResultToken(token)
+    if (statusOf(g).over) {
+      // Nothing can follow the end of a game, a second result included.
+      result = GAME_OVER
+    } else if (winner) {
+      result = forfeit(g, winner === 'w' ? 'b' : 'w')
+    } else if (token === PASS_TOKEN) {
       skipTurn(g, color)
       result = { ok: true }
     } else if (isSpellToken(token)) {

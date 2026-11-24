@@ -6,7 +6,7 @@
  */
 import { replayGame } from '../shared/game.js'
 import { buildSpellAction } from './actions.mjs'
-import { decodeGame, spellToken, parseSpellToken, isSpellToken } from '../shared/notation.js'
+import { decodeGame, spellToken, parseSpellToken, isSpellToken, resultToken, parseResultToken, parseLongMove } from '../shared/notation.js'
 
 const B = 'http://localhost:3000'
 const CLIENT = 'replay-test'
@@ -100,6 +100,49 @@ console.log('\nBAD LINKS FAIL CLEANLY')
 
   const broke = replayGame(decodeGame('e4,Frzz'))
   ok(broke.errors.length === 1, 'a malformed spell token is rejected')
+}
+
+console.log('\nFORFEIT')
+{
+  // The closing token is the standard result: 1-0 White wins, 0-1 Black wins.
+  ok(resultToken('w') === '1-0' && resultToken('b') === '0-1', 'result tokens follow PGN')
+  ok(parseResultToken('1-0') === 'w' && parseResultToken('0-1') === 'b', 'and parse back to the winner')
+  ok(parseResultToken('e4') === null && parseResultToken('O-O') === null, 'moves and castling are not results')
+  ok(!isSpellToken('1-0') && !parseLongMove('0-1'), 'a result is never read as a spell or a move')
+
+  const whiteQuit = replayGame(decodeGame('e4,e5,0-1'))
+  const end = whiteQuit.frames.at(-1)
+  ok(whiteQuit.errors.length === 0 && whiteQuit.frames.length === 4, 'a forfeited game replays to its last frame')
+  ok(end.status.over && end.status.winner === 'b', 'the game is over and Black has won')
+  ok(end.status.text === 'White forfeits - Black wins', `status says who gave up ("${end.status.text}")`)
+  ok(end.fen === whiteQuit.frames.at(-2).fen, 'the position itself is untouched')
+  ok(end.history.at(-1) === '0-1', 'the result closes the move list')
+
+  const blackQuit = replayGame(decodeGame('e4,1-0')).frames.at(-1)
+  ok(blackQuit.status.text === 'Black forfeits - White wins', 'either side can forfeit, whoever is to move')
+
+  const after = replayGame(decodeGame('e4,0-1,e5'))
+  ok(after.errors.length === 1 && after.errors[0].error === 'Game is over', 'nothing can be played after a forfeit')
+  ok(after.frames.length === 3, 'and the frames up to the result are still usable')
+
+  // Fool's mate, then a result token: the game was already decided on the board.
+  const mated = replayGame(decodeGame('f3,e5,g4,Qh4,0-1'))
+  ok(mated.errors.length === 1 && mated.errors[0].error === 'Game is over', 'a finished game cannot be forfeited')
+
+  // Live: forfeit through the server, then replay what it recorded.
+  await call('/api/new', { seed: 3, humanColor: 'w', difficulty: 'casual' })
+  await call('/api/move', { from: 'e2', to: 'e4' })
+  const s = await call('/api/forfeit', {})
+  ok(s.status.over && s.status.text === 'White forfeits - Black wins', 'the human forfeits mid-game, on the engine\'s turn')
+  ok(s.notation.at(-1) === '0-1' && s.notation.length === 2, `notation ends with the result (${s.notation.join(',')})`)
+
+  const refused = async (p, b) => { try { await call(p, b); return null } catch (e) { return e.message } }
+  ok(/Game is over/.test(await refused('/api/move', { from: 'd2', to: 'd4' })), 'no move is accepted afterwards')
+  ok(/Game is over/.test(await refused('/api/ai', {})), 'the engine does not reply to a forfeited game')
+  ok(/Game is over/.test(await refused('/api/forfeit', {})), 'and it cannot be forfeited twice')
+
+  const again = replayGame(s.notation).frames.at(-1)
+  ok(again.status.text === s.status.text && again.fen === s.fen, 'the share link replays to the same ending')
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

@@ -13,6 +13,10 @@
  * Revive is `Rv`, not `Re`: `Re1` and `Rexd4` are real SANs for a rook moving to
  * the e-file, so an `Re` prefix would be ambiguous. The other four are safe --
  * no SAN can begin `Nu`, `Fr`, `Sw`, `Te` or `Rv`, since u/r/w/e/v are not files.
+ *
+ * A game that ends by forfeit closes with the standard result token, as a PGN
+ * does: `1-0` when White wins, `0-1` when Black wins. It is always the last
+ * token, and no SAN or spell token can start with a digit.
  */
 
 export const SPELL_TOKENS = {
@@ -28,6 +32,20 @@ export const SPELL_TOKENS = {
 export const TOKEN_SPELLS = Object.fromEntries(Object.entries(SPELL_TOKENS).map(([k, v]) => [v, k]))
 
 export const PASS_TOKEN = '--'
+
+/** Result tokens, keyed by the winning colour. */
+export const RESULT_TOKENS = { w: '1-0', b: '0-1' }
+
+export function resultToken(winner) {
+  return RESULT_TOKENS[winner]
+}
+
+/** The winning colour if this token is a result, else null. */
+export function parseResultToken(token) {
+  if (token === RESULT_TOKENS.w) return 'w'
+  if (token === RESULT_TOKENS.b) return 'b'
+  return null
+}
 
 const SQ = '[a-h][1-8]'
 const LONG_MOVE = new RegExp(`^(${SQ})(${SQ})([qrbn])?$`)
