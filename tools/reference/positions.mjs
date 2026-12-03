@@ -5,7 +5,8 @@
  * these are sparse boards built directly: one side has the attacking material,
  * the other a king that tends to sit on the edge. Each seed yields at most one
  * position, always the same one, and only if it is legal under the game's own
- * rules (the side that just moved is not left in check).
+ * rules (the side that just moved is not left in check) and could arise in play
+ * (a freeze only ever lapses on its caster's turn).
  *
  *   attack -- the side to move is the attacker; its opponent is usually broke,
  *             because a player with gems can nearly always buy out of a mate.
@@ -115,7 +116,13 @@ export function buildPosition(seed, profile) {
     const candidates = Object.keys(board).filter((sq) => board[sq].type !== 'k')
     if (candidates.length) {
       const square = pick(candidates)
-      state.frozen.push({ square, color: board[square].color, untilPly: ply + 1 + Math.floor(r() * 4) })
+      // A freeze cast on ply c lasts until ply c + 4, which is the caster's own
+      // turn again. So a freeze on the mover's piece can only lapse on an odd
+      // number of plies from now, and one on the opponent's piece exactly two
+      // plies from now (four would mean it has not been cast yet).
+      const late = r() < 0.5
+      const remaining = board[square].color === mover ? (late ? 3 : 1) : 2
+      state.frozen.push({ square, color: board[square].color, untilPly: ply + remaining })
     }
   }
 
